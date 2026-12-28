@@ -85,7 +85,7 @@ function outcomeFromTitle(title: string): MatchOutcome {
   return "draw";
 }
 
-function timestampMilliseconds(value: unknown): number {
+export function timestampMilliseconds(value: unknown): number {
   const parsed = numberValue(value, 0);
   if (!parsed) {
     return 0;
@@ -281,7 +281,10 @@ export function normalizeCompetitiveOverview(
   gameInfo: Raw,
   rawBattles: unknown[],
   details: { retentionNotice: string; truncated: boolean },
-): Omit<CompetitiveOverview, "matchLimit" | "availableMatchCount"> {
+): Omit<
+  CompetitiveOverview,
+  "matchLimit" | "matchRangeMonths" | "availableMatchCount"
+> {
   const matches = rawBattles.map(normalizeMatchListItem);
   const aggregates = calculateMatchAggregates(matches);
 
@@ -294,7 +297,7 @@ export function normalizeCompetitiveOverview(
     agents: aggregates.agents,
     maps: aggregates.maps,
     fetchedAt: new Date().toISOString(),
-    retentionNotice: details.retentionNotice || "仅记录2个月内的战绩",
+    retentionNotice: details.retentionNotice,
     truncated: details.truncated,
   };
 }

@@ -20,6 +20,7 @@ import {
   normalizeCompetitiveOverview,
   normalizeMatchDetail,
   normalizeMatchListItem,
+  timestampMilliseconds,
   type ScoreboardPlayerExtra,
 } from "./normalize";
 import {
@@ -30,7 +31,6 @@ import {
 
 type Raw = Record<string, unknown>;
 
-export const MATCH_LIMIT = 100;
 export const EXPORT_MAX_PAGES = 60;
 export const EXPORT_SAFETY_MATCH_LIMIT = EXPORT_MAX_PAGES * 10;
 
@@ -97,6 +97,20 @@ const SEARCH_CACHE_LIMIT = 200;
 const PAGE_SIZE = 10;
 
 type CompetitiveScope = "limited" | "all";
+
+function rangeCutoffMs(months: number, now = Date.now()): number {
+  const current = new Date(now);
+  const day = current.getDate();
+  current.setDate(1);
+  current.setMonth(current.getMonth() - months);
+  const lastDay = new Date(
+    current.getFullYear(),
+    current.getMonth() + 1,
+    0,
+  ).getDate();
+  current.setDate(Math.min(day, lastDay));
+  return current.getTime();
+}
 
 function scopedCacheKey(scope: CompetitiveScope, key: string): string {
   return `${scope}:${key}`;
@@ -651,6 +665,7 @@ export class PlayerService {
     let pageCount = 0;
     let retentionNotice = "";
     let truncated = false;
+    const cutoff = rangeCutoffMs(this.cfg.matchRangeMonths);
     const maxPages =
       limit === null ? EXPORT_MAX_PAGES : Math.max(1, Math.ceil(limit / PAGE_SIZE));
 
@@ -665,6 +680,7 @@ export class PlayerService {
         retentionNotice = page.msg;
       }
 
+      let reachedRangeEnd = false;
       for (const battleValue of page.battle_list ?? []) {
         if (limit !== null && battles.length >= limit) {
           truncated = true;
@@ -675,6 +691,11 @@ export class PlayerService {
         if (gameEnum && gameEnum !== "competitive") {
           continue;
         }
+        const battleTime = timestampMilliseconds(battle.ts);
+        if (battleTime > 0 && battleTime < cutoff) {
+          reachedRangeEnd = true;
+          break;
+        }
         const battleId = optionalText(battle.battle_id);
         if (battleId && seenBattles.has(battleId)) {
           continue;
@@ -683,6 +704,10 @@ export class PlayerService {
           seenBattles.add(battleId);
         }
         battles.push(battle);
+      }
+
+      if (reachedRangeEnd) {
+        break;
       }
 
       const nextBaton = optionalText(page.next_baton);
@@ -705,7 +730,9 @@ export class PlayerService {
 
     return {
       battles,
-      retentionNotice: retentionNotice || "仅记录2个月内的战绩",
+      retentionNotice:
+        retentionNotice ||
+        `仅记录近${this.cfg.matchRangeMonths}个月内的战绩`,
       truncated,
     };
   }
@@ -757,7 +784,7 @@ export class PlayerService {
       const records = await this.fetchCompetitiveBattles(
         profile.profile.scene,
         generation,
-        scope === "all" ? null : MATCH_LIMIT,
+        scope === "all" ? null : this.cfg.matchLimit,
       );
       this.assertGeneration(generation);
       const rawBattleMap = new Map<string, Raw>();
@@ -820,7 +847,9 @@ export class PlayerService {
         matches,
         sixDim,
         teamCoder,
-        matchLimit: scope === "all" ? EXPORT_SAFETY_MATCH_LIMIT : MATCH_LIMIT,
+        matchLimit:
+          scope === "all" ? EXPORT_SAFETY_MATCH_LIMIT : this.cfg.matchLimit,
+        matchRangeMonths: this.cfg.matchRangeMonths,
         availableMatchCount: records.battles.length,
       };
 
@@ -912,6 +941,8 @@ export class PlayerService {
               displayName: option.displayName,
               sixDim: overview.sixDim,
               teamCoderSixDim: overview.teamCoder?.sixDim ?? null,
+              teamCoderValidMatches: overview.teamCoder?.validMatches ?? null,
+              totalMatches: overview.matches.length,
               error: overview.sixDim ? null : "暂无足够对局数据",
             };
           } catch (error) {
@@ -927,6 +958,8 @@ export class PlayerService {
               displayName: option.displayName,
               sixDim: null,
               teamCoderSixDim: null,
+              teamCoderValidMatches: null,
+              totalMatches: null,
               error:
                 error instanceof AppError ? error.message : "雷达数据获取失败",
             };
@@ -1181,8 +1214,8 @@ export class PlayerService {
         throw new AppError(
           "MATCH_NOT_FOUND",
           scope === "all"
-            ? "未在当前用户近两个月全部竞技战绩中找到该场比赛。"
-            : "未在当前用户最近 100 场竞技战绩中找到该场比赛。",
+            ? `未在当前用户近${this.cfg.matchRangeMonths}个月全部竞技战绩中找到该场比赛。`
+            : `未在当前用户近${this.cfg.matchRangeMonths}个月最近 ${this.cfg.matchLimit} 场竞技战绩中找到该场比赛。`,
         );
       }
 

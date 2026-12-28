@@ -60,6 +60,8 @@ interface RadarSeries {
   sixDim: SixDimStats | null;
   error: string | null;
   isLoading: boolean;
+  totalMatches: number | null;
+  validMatches: number | null;
 }
 
 type RadarPlotItem = RadarSeries & { sixDim: SixDimStats };
@@ -258,9 +260,11 @@ function RadarValues({ stats }: { stats: SixDimStats }) {
 export function RadarCard({
   player,
   sixDim,
+  matchLimit,
 }: {
   player: PlayerProfile;
   sixDim: SixDimStats | null;
+  matchLimit: number;
 }) {
   const items: RadarPlotItem[] = sixDim
     ? [
@@ -271,6 +275,8 @@ export function RadarCard({
           sixDim,
           error: null,
           isLoading: false,
+          totalMatches: null,
+          validMatches: null,
         },
       ]
     : [];
@@ -323,7 +329,7 @@ export function RadarCard({
       )}
       <p className="radar-footnote">
         {radarFootnote}
-        统计口径为当前查询出的全部竞技对局（最多 100 场）。
+        统计口径为当前查询出的全部竞技对局（最多 {matchLimit} 场）。
       </p>
     </section>
   );
@@ -334,12 +340,14 @@ export function ResidentRadarCard({
   comparison,
   comparisonLoading,
   comparisonError,
+  matchLimit,
   teamCoderFilter,
 }: {
   players: PlayerOption[];
   comparison: SixDimComparison | null;
   comparisonLoading: boolean;
   comparisonError: unknown;
+  matchLimit: number;
   teamCoderFilter: boolean;
 }) {
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
@@ -374,6 +382,8 @@ export function ResidentRadarCard({
             ? "Team Coder 过滤后无有效对局"
             : entry?.error ?? null,
         isLoading: !entry && comparisonLoading,
+        totalMatches: entry?.totalMatches ?? null,
+        validMatches: entry?.teamCoderValidMatches ?? null,
       });
     });
 
@@ -394,11 +404,52 @@ export function ResidentRadarCard({
             ? "Team Coder 过滤后无有效对局"
             : entry.error,
         isLoading: false,
+        totalMatches: entry.totalMatches,
+        validMatches: entry.teamCoderValidMatches,
       });
     }
 
     return result;
   }, [comparison, comparisonLoading, players, teamCoderFilter]);
+
+  const ratioRows = useMemo(() => {
+    if (!teamCoderFilter) {
+      return [];
+    }
+    return series
+      .map((item) => {
+        const total = item.totalMatches;
+        const valid = item.validMatches;
+        const ratio =
+          total !== null && total > 0 && valid !== null ? valid / total : null;
+        return { item, ratio };
+      })
+      .sort((left, right) => {
+        if (left.ratio !== null && right.ratio !== null) {
+          if (right.ratio !== left.ratio) {
+            return right.ratio - left.ratio;
+          }
+          const validDiff =
+            (right.item.validMatches ?? 0) - (left.item.validMatches ?? 0);
+          if (validDiff !== 0) {
+            return validDiff;
+          }
+          const totalDiff =
+            (right.item.totalMatches ?? 0) - (left.item.totalMatches ?? 0);
+          if (totalDiff !== 0) {
+            return totalDiff;
+          }
+        } else if (left.ratio !== null) {
+          return -1;
+        } else if (right.ratio !== null) {
+          return 1;
+        }
+        return left.item.displayName.localeCompare(
+          right.item.displayName,
+          "zh-CN",
+        );
+      });
+  }, [series, teamCoderFilter]);
 
   const selectable = series.filter(
     (item): item is RadarPlotItem => item.sixDim !== null,
@@ -585,6 +636,69 @@ export function ResidentRadarCard({
               );
             })}
           </div>
+
+          {teamCoderFilter ? (
+            <div className="radar-ratio-block" aria-label="Team Coder 有效场数占比">
+              <div className="radar-legend-head">
+                <span>Team Coder 有效场数占比</span>
+                <span className="radar-legend-status">
+                  有效场数 / 总场数 · 占比倒序
+                </span>
+              </div>
+              {ratioRows.length ? (
+                <ol className="radar-ratio-list">
+                  {ratioRows.map(({ item, ratio }) => {
+                    const hasCounts =
+                      item.totalMatches !== null && item.validMatches !== null;
+                    const countLabel = item.isLoading
+                      ? "加载中…"
+                      : hasCounts
+                        ? `${item.validMatches ?? 0}/${item.totalMatches ?? 0} 场`
+                        : item.error
+                          ? "无数据"
+                          : "—";
+                    const percent =
+                      ratio === null ? null : Math.round(ratio * 1000) / 10;
+                    const percentLabel = item.isLoading
+                      ? "…"
+                      : percent === null
+                        ? "—"
+                        : `${percent}%`;
+                    const width =
+                      percent === null
+                        ? 0
+                        : Math.max(0, Math.min(100, percent));
+                    return (
+                      <li className="radar-ratio-row" key={item.key}>
+                        <span
+                          aria-hidden="true"
+                          className="radar-player-swatch"
+                          style={{ background: item.color }}
+                        />
+                        <span className="radar-ratio-copy">
+                          <span className="radar-ratio-name">
+                            {item.displayName}
+                          </span>
+                          <span className="radar-ratio-count">{countLabel}</span>
+                        </span>
+                        <span className="radar-ratio-track" aria-hidden="true">
+                          <span
+                            className="radar-ratio-fill"
+                            style={{ width: `${width}%` }}
+                          />
+                        </span>
+                        <span className="radar-ratio-percent">
+                          {percentLabel}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="radar-empty">暂无玩家数据。</p>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -640,10 +754,10 @@ export function ResidentRadarCard({
       <p className="radar-footnote">
         {radarFootnote}
         {teamCoderFilter
-          ? "当前已开启 Team Coder 过滤，仅统计队友中包含至少 1 名 Watchlist 玩家的对局。"
+          ? "当前已开启 Team Coder 过滤，仅统计队友中包含至少 1 名 Watchlist 玩家的对局；有效场数占比按有效场数 ÷ 总场数计算并倒序展示。"
           : ""}
-        点击图例可隐藏或显示对应玩家，悬停或聚焦图例可高亮查看数值；统计口径为各玩家当前查询出的全部竞技对局（最多
-        100 场），无数据玩家置灰不可选。
+        点击图例可隐藏或显示对应玩家，悬停或聚焦图例可高亮查看数值；统计口径为各玩家当前查询出的全部竞技对局（最多{" "}
+        {matchLimit} 场），无数据玩家置灰不可选。
       </p>
     </section>
   );

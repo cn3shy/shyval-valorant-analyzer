@@ -22,6 +22,7 @@ interface ExportMenuProps {
     key: string;
     name: string;
   } | null;
+  matchRangeMonths: number;
   teamCoderFilter: boolean;
 }
 
@@ -46,6 +47,7 @@ export function ExportMenu({
   allCount,
   connected,
   currentPlayer,
+  matchRangeMonths,
   teamCoderFilter,
 }: ExportMenuProps) {
   const [open, setOpen] = useState(false);
@@ -135,14 +137,15 @@ export function ExportMenu({
     }
   }
 
+  const rangeLabel = `近${matchRangeMonths}个月`;
   const selectedPurpose =
     scope === "all"
       ? includeDetail
-        ? `近两个月全部竞技对局明细（完整个人参数）· ${allCount} 位候选`
-        : `近两个月全部竞技对局摘要 · ${allCount} 位候选`
+        ? `${rangeLabel}全部竞技对局明细（完整个人参数）· ${allCount} 位候选`
+        : `${rangeLabel}全部竞技对局摘要 · ${allCount} 位候选`
       : includeDetail
-        ? `${currentPlayer?.name || "当前用户"} · 近两个月全部竞技对局明细（完整个人参数）`
-        : `${currentPlayer?.name || "当前用户"} · 近两个月竞技对局摘要`;
+        ? `${currentPlayer?.name || "当前用户"} · ${rangeLabel}全部竞技对局明细（完整个人参数）`
+        : `${currentPlayer?.name || "当前用户"} · ${rangeLabel}竞技对局摘要`;
 
   return (
     <div className="export-menu-root" ref={rootRef}>
@@ -204,7 +207,7 @@ export function ExportMenu({
             <div className="export-purpose">
               <Info size={15} />
               <p>
-                默认导出 <strong>近两个月全部竞技对局明细（完整个人参数）</strong>
+                默认导出 <strong>{rangeLabel}全部竞技对局明细（完整个人参数）</strong>
                 ，不是当前玩家汇总表。
               </p>
             </div>

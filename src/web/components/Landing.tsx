@@ -22,6 +22,7 @@ interface LandingProps {
   health: AppStatus | null;
   healthFailed: boolean;
   matchLimit: number;
+  matchRangeMonths: number;
   onOpenConnection: () => void;
   onSearch: (key: string) => void;
   players: PlayerOption[];
@@ -45,6 +46,7 @@ export function Landing({
   health,
   healthFailed,
   matchLimit,
+  matchRangeMonths,
   onOpenConnection,
   onSearch,
   players,
@@ -83,8 +85,8 @@ export function Landing({
             读取你的竞技轨迹。
           </h1>
           <p className="landing-description">
-            只需输入无畏契约游戏 ID，即可查看最近 {matchLimit}{" "}
-            场竞技模式的 KDA、评分、英雄、地图与目标玩家完整对局参数。
+            只需输入无畏契约游戏 ID，即可查看近 {matchRangeMonths} 个月最近{" "}
+            {matchLimit} 场竞技模式的 KDA、评分、英雄、地图与目标玩家完整对局参数。
           </p>
 
           <form className="landing-search" onSubmit={handleSubmit}>
@@ -178,6 +180,7 @@ export function Landing({
         comparison={comparison}
         comparisonError={comparisonError}
         comparisonLoading={comparisonLoading}
+        matchLimit={matchLimit}
         players={players}
         teamCoderFilter={teamCoderFilter}
       />
@@ -192,7 +195,9 @@ export function Landing({
         <article>
           <span className="landing-feature-index">02</span>
           <History size={20} />
-          <strong>最近 {matchLimit} 场</strong>
+          <strong>
+            近 {matchRangeMonths} 个月 · 最近 {matchLimit} 场
+          </strong>
           <p>聚焦当下状态，提供胜率、KDA、平均评分、常用英雄与地图分布。</p>
         </article>
         <article>

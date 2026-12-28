@@ -45,6 +45,7 @@ import {
 } from "./components/States";
 
 const DEFAULT_MATCH_LIMIT = 100;
+const DEFAULT_MATCH_RANGE_MONTHS = 2;
 
 function getInitialPlayer() {
   const value = new URLSearchParams(window.location.search).get("player");
@@ -121,6 +122,7 @@ function AppHeader({
   health,
   healthFailed,
   isBusy,
+  matchRangeMonths,
   onClear,
   onOpenConnection,
   onRefresh,
@@ -141,6 +143,7 @@ function AppHeader({
   health: AppStatus | null;
   healthFailed: boolean;
   isBusy: boolean;
+  matchRangeMonths: number;
   onClear: () => void;
   onOpenConnection: () => void;
   onRefresh: () => void;
@@ -283,6 +286,7 @@ function AppHeader({
             allCount={allCount}
             connected={connected}
             currentPlayer={currentPlayer}
+            matchRangeMonths={matchRangeMonths}
             teamCoderFilter={teamCoderFilter}
           />
           <button
@@ -533,7 +537,12 @@ export default function App() {
 
   const isBusy = overviewLoading || detailLoading;
   const connected = Boolean(health?.ok && health.cookieConfigured);
-  const matchLimit = overview?.matchLimit ?? DEFAULT_MATCH_LIMIT;
+  const matchLimit =
+    overview?.matchLimit ?? health?.matchLimit ?? DEFAULT_MATCH_LIMIT;
+  const matchRangeMonths =
+    overview?.matchRangeMonths ??
+    health?.matchRangeMonths ??
+    DEFAULT_MATCH_RANGE_MONTHS;
   const currentPlayer = overview
     ? {
         key: overview.player.key,
@@ -560,6 +569,7 @@ export default function App() {
         health={health}
         healthFailed={healthFailed}
         isBusy={isBusy}
+        matchRangeMonths={matchRangeMonths}
         onClear={clearSearch}
         onOpenConnection={() => openConnection()}
         onRefresh={refreshAll}
@@ -582,7 +592,8 @@ export default function App() {
               comparisonLoading={comparisonLoading}
               health={health}
               healthFailed={healthFailed}
-              matchLimit={DEFAULT_MATCH_LIMIT}
+              matchLimit={matchLimit}
+              matchRangeMonths={matchRangeMonths}
               onOpenConnection={() => openConnection()}
               onSearch={searchPlayer}
               players={players}
@@ -616,8 +627,8 @@ export default function App() {
               <span>
                 <Info size={15} />
                 {overview.truncated
-                  ? `还有更早记录，本次仅展示最新${overview.matchLimit}场`
-                  : `当前 ${overview.availableMatchCount}/${overview.matchLimit} 场竞技记录，已展示全部可查结果`}
+                  ? `还有更多记录，本次仅展示近${matchRangeMonths}个月内最新${overview.matchLimit}场`
+                  : `近${matchRangeMonths}个月内当前 ${overview.availableMatchCount}/${overview.matchLimit} 场竞技记录，已展示全部可查结果`}
               </span>
               {teamCoderFilter && overview.teamCoder ? (
                 <span>
@@ -693,7 +704,10 @@ export default function App() {
       <footer className="app-footer">
         <div>
           <Sparkles size={15} />
-          <span>SHYVAL 本地版 · 最近 {matchLimit} 场竞技对局档案</span>
+          <span>
+            SHYVAL 本地版 · 近 {matchRangeMonths} 个月最新 {matchLimit}{" "}
+            场竞技对局档案
+          </span>
         </div>
         <div>
           <Server size={14} />

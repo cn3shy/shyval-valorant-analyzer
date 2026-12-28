@@ -54,6 +54,8 @@ export class SessionStore {
       watchlistFileConfigured: this.cfg.watchlistFileConfigured,
       watchlistCount: this.cfg.watchlist.length,
       version: "1.0.0",
+      matchLimit: this.cfg.matchLimit,
+      matchRangeMonths: this.cfg.matchRangeMonths,
     };
   }
 

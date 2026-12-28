@@ -8,6 +8,7 @@ import type {
   RoundStats,
 } from "../shared/types";
 import { AppError } from "./errors";
+import { config, type AppConfig } from "./config";
 import { calculateMatchAggregates } from "./normalize";
 import {
   playerService,
@@ -320,9 +321,11 @@ async function mapWithConcurrency<T, R>(
 
 export class ExportService {
   private readonly players: PlayerService;
+  private readonly cfg: AppConfig;
 
-  constructor(players: PlayerService = playerService) {
+  constructor(players: PlayerService = playerService, cfg: AppConfig = config) {
     this.players = players;
+    this.cfg = cfg;
   }
 
   private async loadDetails(
@@ -580,7 +583,7 @@ export class ExportService {
       const summary = entry.summary ?? overview.summary;
       const baseRange = overview.truncated
         ? `达到上游安全上限 ${overview.availableMatchCount} 场（仍有更早记录）`
-        : `近两个月全部 ${overview.availableMatchCount} 场竞技记录`;
+        : `近${this.cfg.matchRangeMonths}个月全部 ${overview.availableMatchCount} 场竞技记录`;
       const rangeText = entry.teamCoderFiltered
         ? `${baseRange} · Team Coder 过滤后有效 ${summary.matches} 场（剔除 ${entry.filteredOutCount} 场）`
         : baseRange;
@@ -747,7 +750,7 @@ export class ExportService {
     const notes: Array<[string, string]> = [
       [
         "数据范围",
-        "页面展示最新 100 场竞技记录；Excel 默认导出近两个月全部竞技记录（默认开启 Team Coder 过滤，剔除不含 Watchlist 队友的对局）。若达到上游安全上限，会在竞技汇总和导出状态中明确标记截断。",
+        `页面展示近${this.cfg.matchRangeMonths}个月内最新 ${this.cfg.matchLimit} 场竞技记录；Excel 默认导出近${this.cfg.matchRangeMonths}个月内全部竞技记录（默认开启 Team Coder 过滤，剔除不含 Watchlist 队友的对局）。若达到上游安全上限，会在竞技汇总和导出状态中明确标记截断。`,
       ],
       [
         "Team Coder 过滤",

@@ -10,6 +10,8 @@ export interface AppStatus {
   watchlistFileConfigured: boolean;
   watchlistCount: number;
   version: string;
+  matchLimit: number;
+  matchRangeMonths: number;
 }
 
 export interface PlayerOption {
@@ -112,6 +114,8 @@ export interface SixDimComparisonPlayer {
   displayName: string;
   sixDim: SixDimStats | null;
   teamCoderSixDim: SixDimStats | null;
+  teamCoderValidMatches: number | null;
+  totalMatches: number | null;
   error: string | null;
 }
 
@@ -141,6 +145,7 @@ export interface CompetitiveOverview {
   retentionNotice: string;
   truncated: boolean;
   matchLimit: number;
+  matchRangeMonths: number;
   availableMatchCount: number;
 }
 

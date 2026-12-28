@@ -20,6 +20,8 @@ export interface AppConfig {
   watchlistFileConfigured: boolean;
   watchlist: string[];
   selfUuid: string | null;
+  matchLimit: number;
+  matchRangeMonths: number;
 }
 
 function cleanEnv(value: string | undefined): string | null {
@@ -37,6 +39,23 @@ function normalizeCookie(value: string | null): string | null {
   }
 
   return value.replace(/^cookie:\s*/i, "").trim() || null;
+}
+
+function positiveIntegerEnv(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = cleanEnv(value);
+  if (!raw || !/^\d+$/.test(raw)) {
+    return fallback;
+  }
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    return fallback;
+  }
+  return parsed;
 }
 
 function resolvePath(value: string | null): string | null {
@@ -156,6 +175,13 @@ function loadConfig(): AppConfig {
     watchlistFileConfigured: Boolean(watchlistFile && existsSync(watchlistFile)),
     watchlist: loadWatchlist(watchlistFile),
     selfUuid: cleanEnv(process.env.MVAL_SELF_UUID),
+    matchLimit: positiveIntegerEnv(process.env.MVAL_MATCH_LIMIT, 100, 1, 600),
+    matchRangeMonths: positiveIntegerEnv(
+      process.env.MVAL_MATCH_RANGE_MONTHS,
+      2,
+      1,
+      24,
+    ),
   };
 }
 

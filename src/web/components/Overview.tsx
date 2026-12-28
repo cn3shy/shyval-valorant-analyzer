@@ -233,7 +233,11 @@ export function Overview({ overview, teamCoderFilter }: OverviewProps) {
         </article>
       </section>
 
-      <RadarCard sixDim={sixDim} player={player} />
+      <RadarCard
+        matchLimit={overview.matchLimit}
+        sixDim={sixDim}
+        player={player}
+      />
 
       <section className="distribution-grid" aria-label="英雄与地图分布">
         <article className="distribution-card">
