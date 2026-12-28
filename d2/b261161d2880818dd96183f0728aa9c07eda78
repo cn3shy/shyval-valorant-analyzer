@@ -1,0 +1,86 @@
+src/server/config.ts
+  s_411671b5cd3ae2::t_5b8926492de8f2 23-24
+  s_411671b5cd3ae2::t_d65c604c9063b2 44-60
+  s_411671b5cd3ae2::t_8f8267f17ef393 178-184
+src/server/export-service.ts
+  s_411671b5cd3ae2::t_0b50346aa496c3 11
+  s_411671b5cd3ae2::t_feefe9f9a57b8f 324,326,328
+  s_411671b5cd3ae2::t_8ab49c49bd05e8 753
+  s_411671b5cd3ae2::t_e1d738007bbd44 586
+src/server/normalize.ts
+  s_411671b5cd3ae2::t_735929c186ecda 88
+  s_411671b5cd3ae2::t_52c332b52f7dde 284-287,300
+src/web/components/Overview.tsx
+  s_411671b5cd3ae2::t_a99182c04d305a 236-240
+.env.example
+  s_411671b5cd3ae2::t_e4a11deb5d9ff0 13-18
+src/server/session-store.ts
+  s_411671b5cd3ae2::t_1d697bbbc01b9d 57-58
+src/web/components/Landing.tsx
+  s_411671b5cd3ae2::t_4670d157df02e4 49
+  s_411671b5cd3ae2::t_fd53c0fc97f4d2 88-89
+  s_411671b5cd3ae2::t_4c2362197705f3 25
+  s_411671b5cd3ae2::t_f77097dbdb61b2 198-200
+  s_411671b5cd3ae2::t_a91c703ae060c9 183
+src/web/components/ExportMenu.tsx
+  s_411671b5cd3ae2::t_7588dd6529877f 25
+  s_411671b5cd3ae2::t_5de47741888fde 140,144-145,147-148
+  s_411671b5cd3ae2::t_7b50446bb41bbd 210
+  s_411671b5cd3ae2::t_1d9646d122301b 50
+README.md
+  s_411671b5cd3ae2::t_208a180f538e7f 92-97
+  s_411671b5cd3ae2::t_3608ba2ac232e2 8
+  s_411671b5cd3ae2::t_2c5f044bc87a5e 179-180,185
+  s_411671b5cd3ae2::t_9169ec9ad37219 111
+  s_411671b5cd3ae2::t_534293bb58fa7d 12,14
+  s_411671b5cd3ae2::t_017e78fb3d142e 186
+src/web/styles.css
+  s_411671b5cd3ae2::t_23f1b1852c8378 1236-1309
+src/web/App.tsx
+  s_411671b5cd3ae2::t_a68a4f5b9cf889 48
+  s_411671b5cd3ae2::t_f4fd02d8515c75 289
+  s_411671b5cd3ae2::t_a4eb9bb242ea98 572
+  s_411671b5cd3ae2::t_6cbdfd0314d130 595-596
+  s_411671b5cd3ae2::t_406e1e27437dbd 125,146
+  s_411671b5cd3ae2::t_3aa67510be2208 630-631
+  s_411671b5cd3ae2::t_3393497a0681db 540-545
+  s_411671b5cd3ae2::t_66055b193b2a81 707-710
+src/shared/types.ts
+  s_411671b5cd3ae2::t_c0a950c6041f17 13-14
+  s_411671b5cd3ae2::t_4d94f239901ff4 117-118
+  s_411671b5cd3ae2::t_21a99a82e4387e 148
+src/web/components/RadarCard.tsx
+  s_411671b5cd3ae2::t_f919a9fad5ce6a 757,759-760
+  s_411671b5cd3ae2::t_152df1a3847e10 385-386,407-408,415-452
+  s_411671b5cd3ae2::t_4d895f9fd63333 263,267,278-279
+  s_411671b5cd3ae2::t_d970ac890a4a2a 343,350
+  s_411671b5cd3ae2::t_4ddc4d8853d152 63-64
+  s_411671b5cd3ae2::t_d267595ac24900 332
+  s_411671b5cd3ae2::t_52be9a4eb45768 639-701
+  s_411671b5cd3ae2::t_f653726067f38d 453
+src/server/player-service.ts
+  s_411671b5cd3ae2::t_5b7f2fa884fff0 101-114
+  s_411671b5cd3ae2::t_59c925e32a9d05 1217-1218
+  s_411671b5cd3ae2::t_2013e10c10118a 668,683,694-698,709-712,733-735
+  s_411671b5cd3ae2::t_12c13046ec0d10 787
+  s_411671b5cd3ae2::t_ce5291c9e219f8 23
+  s_411671b5cd3ae2::t_965ef316cc091f 944-945
+  s_411671b5cd3ae2::t_7279e3c0fd81dd 961-962
+  s_411671b5cd3ae2::t_349c479cfb519c 850-852
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2b261161d2880818dd96183f0728aa9c07eda78",
+  "prompts": {},
+  "sessions": {
+    "s_411671b5cd3ae2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "afd9143a-e285-43cf-a612-9e50edab4c7a",
+        "model": "unknown"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
