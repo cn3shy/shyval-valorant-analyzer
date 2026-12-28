@@ -16,7 +16,7 @@ import type {
   PlayerOption,
   SixDimComparison,
 } from "../../shared/types";
-import { ResidentRadarCard } from "./RadarCard";
+import { ResidentRadarCard, TeamCoderRatioCard } from "./RadarCard";
 
 interface LandingProps {
   health: AppStatus | null;
@@ -176,14 +176,24 @@ export function Landing({
         )}
       </section>
 
-      <ResidentRadarCard
-        comparison={comparison}
-        comparisonError={comparisonError}
-        comparisonLoading={comparisonLoading}
-        matchLimit={matchLimit}
-        players={players}
-        teamCoderFilter={teamCoderFilter}
-      />
+      {teamCoderFilter ? (
+        <div className="landing-team-coder-layout">
+          <TeamCoderRatioCard
+            comparison={comparison}
+            comparisonError={comparisonError}
+            comparisonLoading={comparisonLoading}
+            players={players}
+          />
+          <ResidentRadarCard
+            comparison={comparison}
+            comparisonError={comparisonError}
+            comparisonLoading={comparisonLoading}
+            matchLimit={matchLimit}
+            players={players}
+            teamCoderFilter={teamCoderFilter}
+          />
+        </div>
+      ) : null}
 
       <section className="landing-feature-grid" aria-label="功能范围">
         <article>
@@ -208,8 +218,9 @@ export function Landing({
         </article>
       </section>
 
-      <section className="landing-candidates">
-        <header className="landing-section-heading">
+      {teamCoderFilter ? (
+        <section className="landing-candidates">
+          <header className="landing-section-heading">
           <div>
             <p className="section-kicker">PLAYER CANDIDATES</p>
             <h2>角色与历史候选</h2>
@@ -268,11 +279,12 @@ export function Landing({
             </p>
           </div>
         )}
-        <p className="candidate-disclaimer">
-          “当前不可用”的历史候选仍可点击，ShyVal
-          会展示后端返回的真实原因，而不会在浏览器中自行判定权限。
-        </p>
-      </section>
+          <p className="candidate-disclaimer">
+            “当前不可用”的历史候选仍可点击，ShyVal
+            会展示后端返回的真实原因，而不会在浏览器中自行判定权限。
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }

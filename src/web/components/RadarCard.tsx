@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Radar as RadarIcon } from "lucide-react";
+import { BarChart3, Radar as RadarIcon } from "lucide-react";
 import type {
   PlayerOption,
   PlayerProfile,
@@ -60,8 +60,6 @@ interface RadarSeries {
   sixDim: SixDimStats | null;
   error: string | null;
   isLoading: boolean;
-  totalMatches: number | null;
-  validMatches: number | null;
 }
 
 type RadarPlotItem = RadarSeries & { sixDim: SixDimStats };
@@ -275,8 +273,6 @@ export function RadarCard({
           sixDim,
           error: null,
           isLoading: false,
-          totalMatches: null,
-          validMatches: null,
         },
       ]
     : [];
@@ -382,8 +378,6 @@ export function ResidentRadarCard({
             ? "Team Coder 过滤后无有效对局"
             : entry?.error ?? null,
         isLoading: !entry && comparisonLoading,
-        totalMatches: entry?.totalMatches ?? null,
-        validMatches: entry?.teamCoderValidMatches ?? null,
       });
     });
 
@@ -404,52 +398,11 @@ export function ResidentRadarCard({
             ? "Team Coder 过滤后无有效对局"
             : entry.error,
         isLoading: false,
-        totalMatches: entry.totalMatches,
-        validMatches: entry.teamCoderValidMatches,
       });
     }
 
     return result;
   }, [comparison, comparisonLoading, players, teamCoderFilter]);
-
-  const ratioRows = useMemo(() => {
-    if (!teamCoderFilter) {
-      return [];
-    }
-    return series
-      .map((item) => {
-        const total = item.totalMatches;
-        const valid = item.validMatches;
-        const ratio =
-          total !== null && total > 0 && valid !== null ? valid / total : null;
-        return { item, ratio };
-      })
-      .sort((left, right) => {
-        if (left.ratio !== null && right.ratio !== null) {
-          if (right.ratio !== left.ratio) {
-            return right.ratio - left.ratio;
-          }
-          const validDiff =
-            (right.item.validMatches ?? 0) - (left.item.validMatches ?? 0);
-          if (validDiff !== 0) {
-            return validDiff;
-          }
-          const totalDiff =
-            (right.item.totalMatches ?? 0) - (left.item.totalMatches ?? 0);
-          if (totalDiff !== 0) {
-            return totalDiff;
-          }
-        } else if (left.ratio !== null) {
-          return -1;
-        } else if (right.ratio !== null) {
-          return 1;
-        }
-        return left.item.displayName.localeCompare(
-          right.item.displayName,
-          "zh-CN",
-        );
-      });
-  }, [series, teamCoderFilter]);
 
   const selectable = series.filter(
     (item): item is RadarPlotItem => item.sixDim !== null,
@@ -522,27 +475,12 @@ export function ResidentRadarCard({
           <p className="radar-caption">
             {activeSeries && activeStats
               ? `当前高亮：${activeSeries.displayName} · 最近 ${activeStats.matches} 场 / ${activeStats.rounds} 回合`
-              : "悬停图例查看玩家数值，点击图例隐藏或显示对比"}
+              : "悬停图例高亮对应玩家，点击图例隐藏或显示对比"}
           </p>
         </div>
 
         <div className="radar-panel">
-          {activeSeries && activeStats ? (
-            <>
-              <div className="radar-active-head">
-                <span
-                  aria-hidden="true"
-                  className="radar-player-swatch"
-                  style={{ background: activeSeries.color }}
-                />
-                <div>
-                  <strong>{activeSeries.displayName}</strong>
-                  <span>当前高亮玩家</span>
-                </div>
-              </div>
-              <RadarValues stats={activeStats} />
-            </>
-          ) : (
+          {activeSeries && activeStats ? null : (
             <p className="radar-empty">{emptyMessage}</p>
           )}
 
@@ -636,69 +574,6 @@ export function ResidentRadarCard({
               );
             })}
           </div>
-
-          {teamCoderFilter ? (
-            <div className="radar-ratio-block" aria-label="Team Coder 有效场数占比">
-              <div className="radar-legend-head">
-                <span>Team Coder 有效场数占比</span>
-                <span className="radar-legend-status">
-                  有效场数 / 总场数 · 占比倒序
-                </span>
-              </div>
-              {ratioRows.length ? (
-                <ol className="radar-ratio-list">
-                  {ratioRows.map(({ item, ratio }) => {
-                    const hasCounts =
-                      item.totalMatches !== null && item.validMatches !== null;
-                    const countLabel = item.isLoading
-                      ? "加载中…"
-                      : hasCounts
-                        ? `${item.validMatches ?? 0}/${item.totalMatches ?? 0} 场`
-                        : item.error
-                          ? "无数据"
-                          : "—";
-                    const percent =
-                      ratio === null ? null : Math.round(ratio * 1000) / 10;
-                    const percentLabel = item.isLoading
-                      ? "…"
-                      : percent === null
-                        ? "—"
-                        : `${percent}%`;
-                    const width =
-                      percent === null
-                        ? 0
-                        : Math.max(0, Math.min(100, percent));
-                    return (
-                      <li className="radar-ratio-row" key={item.key}>
-                        <span
-                          aria-hidden="true"
-                          className="radar-player-swatch"
-                          style={{ background: item.color }}
-                        />
-                        <span className="radar-ratio-copy">
-                          <span className="radar-ratio-name">
-                            {item.displayName}
-                          </span>
-                          <span className="radar-ratio-count">{countLabel}</span>
-                        </span>
-                        <span className="radar-ratio-track" aria-hidden="true">
-                          <span
-                            className="radar-ratio-fill"
-                            style={{ width: `${width}%` }}
-                          />
-                        </span>
-                        <span className="radar-ratio-percent">
-                          {percentLabel}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <p className="radar-empty">暂无玩家数据。</p>
-              )}
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -754,11 +629,191 @@ export function ResidentRadarCard({
       <p className="radar-footnote">
         {radarFootnote}
         {teamCoderFilter
-          ? "当前已开启 Team Coder 过滤，仅统计队友中包含至少 1 名 Watchlist 玩家的对局；有效场数占比按有效场数 ÷ 总场数计算并倒序展示。"
+          ? "当前已开启 Team Coder 过滤，仅统计队友中包含至少 1 名 Watchlist 玩家的对局。"
           : ""}
         点击图例可隐藏或显示对应玩家，悬停或聚焦图例可高亮查看数值；统计口径为各玩家当前查询出的全部竞技对局（最多{" "}
         {matchLimit} 场），无数据玩家置灰不可选。
       </p>
+    </section>
+  );
+}
+
+interface TeamCoderRatioRow {
+  key: string;
+  displayName: string;
+  color: string;
+  error: string | null;
+  isLoading: boolean;
+  ratio: number | null;
+  validMatches: number | null;
+  totalMatches: number | null;
+}
+
+export function TeamCoderRatioCard({
+  players,
+  comparison,
+  comparisonLoading,
+  comparisonError,
+}: {
+  players: PlayerOption[];
+  comparison: SixDimComparison | null;
+  comparisonLoading: boolean;
+  comparisonError: unknown;
+}) {
+  const rows = useMemo<TeamCoderRatioRow[]>(() => {
+    const comparisonByKey = new Map(
+      (comparison?.players ?? []).map((item) => [normalizeKey(item.key), item]),
+    );
+    const result: TeamCoderRatioRow[] = [];
+    const seen = new Set<string>();
+
+    const pushRow = (
+      key: string,
+      displayName: string,
+      color: string,
+      entry: SixDimComparison["players"][number] | undefined,
+      isLoading: boolean,
+    ) => {
+      const validMatches = entry?.teamCoderValidMatches ?? null;
+      const totalMatches = entry?.totalMatches ?? null;
+      const ratio =
+        validMatches !== null && totalMatches !== null && totalMatches > 0
+          ? validMatches / totalMatches
+          : null;
+      result.push({
+        key,
+        displayName,
+        color,
+        error: entry?.error ?? null,
+        isLoading,
+        ratio,
+        validMatches,
+        totalMatches,
+      });
+    };
+
+    players.forEach((player, index) => {
+      const norm = normalizeKey(player.key);
+      if (seen.has(norm)) {
+        return;
+      }
+      seen.add(norm);
+      pushRow(
+        player.key,
+        player.displayName,
+        seriesColor(index),
+        comparisonByKey.get(norm),
+        !comparisonByKey.has(norm) && comparisonLoading,
+      );
+    });
+
+    for (const entry of comparison?.players ?? []) {
+      const norm = normalizeKey(entry.key);
+      if (seen.has(norm)) {
+        continue;
+      }
+      seen.add(norm);
+      pushRow(
+        entry.key,
+        entry.displayName,
+        seriesColor(result.length),
+        entry,
+        false,
+      );
+    }
+
+    return result.sort((left, right) => {
+      if (left.ratio !== null && right.ratio !== null) {
+        if (right.ratio !== left.ratio) {
+          return right.ratio - left.ratio;
+        }
+        const validDiff =
+          (right.validMatches ?? 0) - (left.validMatches ?? 0);
+        if (validDiff !== 0) {
+          return validDiff;
+        }
+        const totalDiff =
+          (right.totalMatches ?? 0) - (left.totalMatches ?? 0);
+        if (totalDiff !== 0) {
+          return totalDiff;
+        }
+      } else if (left.ratio !== null) {
+        return -1;
+      } else if (right.ratio !== null) {
+        return 1;
+      }
+      return left.displayName.localeCompare(right.displayName, "zh-CN");
+    });
+  }, [comparison, comparisonLoading, players]);
+
+  return (
+    <section
+      className="team-coder-ratio-card"
+      aria-label="Team Coder 有效场数占比"
+    >
+      <header className="landing-section-heading team-coder-ratio-heading">
+        <div>
+          <p className="section-kicker">TEAM CODER RATIO</p>
+          <h2>Team Coder 有效场数占比</h2>
+        </div>
+        <BarChart3 size={21} />
+      </header>
+      <p className="team-coder-ratio-intro">
+        有效场数 / 当前查询总场数，按占比倒序排列。
+      </p>
+      {comparisonError ? (
+        <p className="radar-error">
+          常驻玩家数据加载失败，当前仅展示已获取的玩家。
+        </p>
+      ) : null}
+      {rows.length ? (
+        <ol className="radar-ratio-list">
+          {rows.map((item) => {
+            const hasCounts =
+              item.totalMatches !== null && item.validMatches !== null;
+            const countLabel = item.isLoading
+              ? "加载中…"
+              : hasCounts
+                ? `${item.validMatches ?? 0}/${item.totalMatches ?? 0} 场`
+                : item.error
+                  ? "无数据"
+                  : "—";
+            const percent =
+              item.ratio === null
+                ? null
+                : Math.round(item.ratio * 1000) / 10;
+            const percentLabel = item.isLoading
+              ? "…"
+              : percent === null
+                ? "—"
+                : `${percent}%`;
+            const width =
+              percent === null ? 0 : Math.max(0, Math.min(100, percent));
+            return (
+              <li className="radar-ratio-row" key={item.key}>
+                <span
+                  aria-hidden="true"
+                  className="radar-player-swatch"
+                  style={{ background: item.color }}
+                />
+                <span className="radar-ratio-copy">
+                  <span className="radar-ratio-name">{item.displayName}</span>
+                  <span className="radar-ratio-count">{countLabel}</span>
+                </span>
+                <span className="radar-ratio-track" aria-hidden="true">
+                  <span
+                    className="radar-ratio-fill"
+                    style={{ width: `${width}%` }}
+                  />
+                </span>
+                <span className="radar-ratio-percent">{percentLabel}</span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="radar-empty">暂无玩家数据。</p>
+      )}
     </section>
   );
 }

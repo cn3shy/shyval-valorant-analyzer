@@ -409,7 +409,7 @@ export default function App() {
   const isLanding = activeKey === null;
 
   useEffect(() => {
-    if (!isLanding) return;
+    if (!isLanding || !teamCoderFilter) return;
     const controller = new AbortController();
     const shouldRefresh =
       lastComparisonTick.current !== -1 &&
@@ -428,7 +428,7 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [isLanding, refreshTick]);
+  }, [isLanding, refreshTick, teamCoderFilter]);
 
   useEffect(() => {
     if (!activeKey || !selectedBattleId) {

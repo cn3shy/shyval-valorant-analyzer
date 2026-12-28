@@ -1233,18 +1233,42 @@ img {
   font-size: 9px;
 }
 
-.radar-ratio-block {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
+.landing-team-coder-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.78fr) minmax(0, 1.22fr);
+  align-items: start;
+  gap: 15px;
 }
 
-.radar-ratio-block .radar-legend-head {
+.landing-team-coder-layout > .radar-card {
   margin-top: 0;
 }
 
+.team-coder-ratio-card {
+  padding: 19px 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: rgba(17, 21, 28, 0.82);
+}
+
+.team-coder-ratio-heading {
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.team-coder-ratio-heading > svg {
+  color: var(--muted-2);
+}
+
+.team-coder-ratio-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .radar-ratio-list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -1253,7 +1277,7 @@ img {
 
 .radar-ratio-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(48px, 88px) 44px;
+  grid-template-columns: auto minmax(0, 1fr) minmax(64px, 120px) 44px;
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
@@ -4742,6 +4766,10 @@ img {
 
   .export-controls {
     justify-content: flex-start;
+  }
+
+  .landing-team-coder-layout {
+    grid-template-columns: 1fr;
   }
 }
 
