@@ -1,0 +1,38 @@
+src/web/components/RadarCard.tsx
+  s_411671b5cd3ae2::t_071421c175f021 2
+  s_411671b5cd3ae2::t_f3ca6d9e16e1e5 632,640-816,819
+  s_411671b5cd3ae2::t_308a5fbf523037 478,483
+  s_411671b5cd3ae2::t_3850cf8cf7bf90 817-818
+src/web/components/Landing.tsx
+  s_411671b5cd3ae2::t_70e241597b412e 179,182-186,188-190,192,194,196
+  s_411671b5cd3ae2::t_b2949365f54aeb 221-223
+  s_411671b5cd3ae2::t_ad6e0d00cac6a6 282-287
+  s_411671b5cd3ae2::t_0daef0fd53c128 180-181,187,191,193,195
+  s_411671b5cd3ae2::t_ad78fd6196d049 19
+src/web/App.tsx
+  s_411671b5cd3ae2::t_b6c6b9a1cfeb1b 412
+  s_411671b5cd3ae2::t_406b5b07931cc8 431
+README.md
+  s_411671b5cd3ae2::t_87eb613a6719bb 12
+src/web/styles.css
+  s_411671b5cd3ae2::t_b925579e2572df 1247-1268
+  s_411671b5cd3ae2::t_68a2649e25b50c 1236-1240,1243
+  s_411671b5cd3ae2::t_693b4a31178d3d 4770-4773
+  s_411671b5cd3ae2::t_c5a3cfd37223f2 1270-1271,1280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "83d8821f9a3ce59953f62edf7b9db629d8ea3998",
+  "prompts": {},
+  "sessions": {
+    "s_411671b5cd3ae2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "afd9143a-e285-43cf-a612-9e50edab4c7a",
+        "model": "deepseek-pansofthk/deepseek-flash"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
