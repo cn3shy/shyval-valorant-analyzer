@@ -1,0 +1,25 @@
+pnpm-lock.yaml
+  s_01156e2b5edeb4::t_eb8fcd92e082e7 1-2963
+pnpm-workspace.yaml
+  s_01156e2b5edeb4::t_59c33d69e81f99 1-4
+src/server/mval-client.ts
+  s_01156e2b5edeb4::t_427fb37fd0f7b0 1-370
+src/web/components/MatchDetail.tsx
+  s_01156e2b5edeb4::t_2c9b7fe5b4369e 1-464
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b7270dfb1b4e69b8aeeddcef5c66fbf5d21fb10",
+  "prompts": {},
+  "sessions": {
+    "s_01156e2b5edeb4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b160-93da-7342-9698-6623ab9b8c36",
+        "model": "group/self-dsf"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
