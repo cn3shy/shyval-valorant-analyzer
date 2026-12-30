@@ -6,7 +6,7 @@ import type {
   MatchDetail,
   MatchListItem,
   MatchOutcome,
-  ParameterItem,
+  MatchTeammate,
   PlayerProfile,
   RoundItem,
   RoundStats,
@@ -425,77 +425,13 @@ function normalizeAchievements(rawRow: Raw): MatchAchievement[] {
   return achievements;
 }
 
-function buildParameters(
-  match: MatchListItem,
-  detail: Raw,
-  row: Raw,
-  values: {
-    adr: number;
-    totalDamage: number | null;
-    kast: string | null;
-    headshotKillRate: string | null;
-    roundsAvailable: boolean;
-  },
-): ParameterItem[] {
-  return [
-    { key: "battle_id", label: "对局标识", value: match.battleId },
-    { key: "match_id", label: "比赛标识", value: match.matchId },
-    { key: "ended_at", label: "结束时间", value: text(detail.end_time) || null },
-    { key: "duration", label: "对局时长", value: text(detail.duration) || null },
-    { key: "mode", label: "游戏模式", value: text(detail.game_mode_name, match.modeName) },
-    { key: "map", label: "地图", value: text(asRecord(detail.used_map).name, match.mapName) },
-    {
-      key: "agent",
-      label: "英雄",
-      value: text(asRecord(row.used_agent).name ?? asRecord(detail.used_agent).name, match.agentName),
-    },
-    { key: "result", label: "结果", value: match.resultTitle },
-    { key: "kda", label: "KDA", value: match.kda },
-    { key: "kda_score", label: "KDA 比率", value: match.kdaScore },
-    { key: "kills", label: "击败", value: match.kills },
-    { key: "deaths", label: "阵亡", value: match.deaths },
-    { key: "assists", label: "助攻", value: match.assists },
-    { key: "score", label: "战斗评分", value: match.score },
-    { key: "score_avg", label: "场均战斗评分", value: numberValue(row.score_avg) },
-    {
-      key: "performance_score",
-      label: "表现评分",
-      value: nullableNumber(row.performance_score ?? detail.performance_score),
-    },
-    {
-      key: "performance_rating",
-      label: "表现评级",
-      value: optionalText(row.performance_rating ?? detail.performance_rating),
-    },
-    { key: "adr", label: "回合均伤", value: values.adr },
-    { key: "total_damage", label: "总伤害", value: values.totalDamage },
-    { key: "kast", label: "KAST", value: values.kast },
-    { key: "headshot_kill_rate", label: "精准击败率", value: values.headshotKillRate },
-    { key: "economy", label: "经济值", value: nullableNumber(row.economy) },
-    { key: "first_kill_count", label: "首杀", value: numberValue(row.first_kill_count) },
-    { key: "plant_count", label: "部署", value: numberValue(row.plant_count) },
-    { key: "defuse_count", label: "拆除", value: numberValue(row.defuse_count) },
-    { key: "clutch", label: "残局取胜", value: numberValue(row.clutch) },
-    { key: "ace", label: "王牌精锐", value: numberValue(row.ace) },
-    { key: "teamace", label: "王牌小队", value: numberValue(row.teamace) },
-    { key: "thrifty", label: "高效火力", value: numberValue(row.thrifty) },
-    { key: "flawless", label: "完美团灭", value: numberValue(row.flawless) },
-    { key: "total_head_shots", label: "头部命中", value: numberValue(row.total_head_shots) },
-    { key: "head_shots_rate", label: "头部命中率", value: optionalText(row.head_shots_rate) },
-    { key: "total_body_shots", label: "身体命中", value: numberValue(row.total_body_shots) },
-    { key: "body_shots_rate", label: "身体命中率", value: optionalText(row.body_shots_rate) },
-    { key: "total_leg_shots", label: "腿部命中", value: numberValue(row.total_leg_shots) },
-    { key: "leg_shots_rate", label: "腿部命中率", value: optionalText(row.leg_shots_rate) },
-    { key: "rounds_available", label: "逐回合数据", value: values.roundsAvailable },
-  ];
-}
-
 export function normalizeMatchDetail(
   match: MatchListItem,
   scoreboardData: Raw,
   rowValue: Raw,
   roundsData: RawRoundData | null,
   watchlistTeammates: string[] = [],
+  teammates: MatchTeammate[] = [],
 ): MatchDetail {
   const detail = asRecord(scoreboardData.detail);
   const row = asRecord(rowValue);
@@ -521,7 +457,6 @@ export function normalizeMatchDetail(
     (rounds.length ? rounds.reduce((sum, roundItem) => sum + roundItem.damage, 0) : null);
   const kast = kastStat.value;
   const headshotKillRate = headshotStat.value;
-  const roundsAvailable = Boolean(roundsData && rounds.length > 0);
   const achievements = normalizeAchievements(row);
   const kdaScore =
     nullableNumber(row.kda_score) ??
@@ -578,16 +513,8 @@ export function normalizeMatchDetail(
     rankPointChange: match.rankPointChange,
     attack: normalizeRoundStats(roundsData?.attack_round),
     defense: normalizeRoundStats(roundsData?.defense_round),
-    rounds,
-    roundsAvailable,
     achievements,
     watchlistTeammates,
-    parameters: buildParameters(match, detail, row, {
-      adr,
-      totalDamage,
-      kast,
-      headshotKillRate,
-      roundsAvailable,
-    }),
+    teammates,
   };
 }

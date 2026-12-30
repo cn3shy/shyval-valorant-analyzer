@@ -1,19 +1,15 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  Database,
-  Filter,
-  Info,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
   KeyRound,
   Loader2,
   RefreshCw,
-  Search,
-  Server,
   ShieldCheck,
-  Sparkles,
-  UserRound,
   WifiOff,
-  X,
 } from "lucide-react";
 import type {
   AppStatus,
@@ -31,17 +27,16 @@ import {
   getSixDimComparison,
 } from "./api";
 import { ConnectionDialog } from "./components/ConnectionDialog";
-import { ExportMenu } from "./components/ExportMenu";
 import { Landing } from "./components/Landing";
 import { MatchDetail } from "./components/MatchDetail";
 import { MatchList } from "./components/MatchList";
 import { Overview } from "./components/Overview";
+import { PlayerSearchCombobox } from "./components/PlayerSearchCombobox";
 import {
   DetailSkeleton,
-  EmptyDetailState,
   EmptyState,
   ErrorState,
-  OverviewSkeleton,
+  MatchListSkeleton,
 } from "./components/States";
 
 const DEFAULT_MATCH_LIMIT = 100;
@@ -116,13 +111,9 @@ function compactPlayers(players: PlayerOption[]) {
 
 function AppHeader({
   activeKey,
-  allCount,
-  connected,
-  currentPlayer,
   health,
   healthFailed,
   isBusy,
-  matchRangeMonths,
   onClear,
   onOpenConnection,
   onRefresh,
@@ -134,16 +125,9 @@ function AppHeader({
   teamCoderFilter,
 }: {
   activeKey: string | null;
-  allCount: number;
-  connected: boolean;
-  currentPlayer: {
-    key: string;
-    name: string;
-  } | null;
   health: AppStatus | null;
   healthFailed: boolean;
   isBusy: boolean;
-  matchRangeMonths: number;
   onClear: () => void;
   onOpenConnection: () => void;
   onRefresh: () => void;
@@ -154,12 +138,6 @@ function AppHeader({
   setQuery: (query: string) => void;
   teamCoderFilter: boolean;
 }) {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = query.trim();
-    if (value) onSearch(value);
-  }
-
   const status = healthFailed
     ? {
         tone: "offline",
@@ -192,7 +170,11 @@ function AppHeader({
     <header className="topbar">
       <div className="topbar-inner">
         <a className="brand" href="/" aria-label="ShyVal 搜索首页">
-          <span className="brand-mark">SV</span>
+          <img
+            alt=""
+            className="brand-logo"
+            src="/shyval-mark.svg"
+          />
           <span className="brand-copy">
             <strong>SHYVAL</strong>
             <small>COMPETITIVE ARCHIVE</small>
@@ -200,61 +182,16 @@ function AppHeader({
         </a>
 
         <div className="search-stack">
-          <form className="player-search" onSubmit={handleSubmit}>
-            <Search size={18} aria-hidden="true" />
-            <input
-              aria-label="输入游戏 ID"
-              list="available-players"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="输入游戏 ID，如 Orange#54063"
-              spellCheck={false}
-              value={query}
-            />
-            <datalist id="available-players">
-              {players.map((player) => (
-                <option key={`${player.source}-${player.key}`} value={player.key}>
-                  {player.available ? player.rank || "可查询" : "当前不可用"}
-                </option>
-              ))}
-            </datalist>
-            {query ? (
-              <button
-                aria-label="清空并返回搜索首页"
-                className="search-clear"
-                onClick={onClear}
-                type="button"
-              >
-                <X size={15} />
-              </button>
-            ) : null}
-            <button
-              aria-label="查询竞技战绩"
-              className="search-submit"
-              disabled={!query.trim() || isBusy}
-              type="submit"
-            >
-              {isBusy ? <Loader2 className="spin" size={17} /> : <ArrowRight size={17} />}
-            </button>
-          </form>
-
-          {players.length ? (
-            <div className="role-pills" aria-label="角色与历史候选">
-              {players.map((player) => (
-                <button
-                  aria-label={`${player.key}${player.available ? "" : "，当前不可用，点击查看后端提示"}`}
-                  className={`${player.key === activeKey ? "is-active" : ""}${player.available ? "" : " is-unavailable"}`}
-                  key={`${player.source}-${player.key}`}
-                  onClick={() => onSearch(player.key)}
-                  title={player.available ? "查询该玩家" : "当前不可用，点击查看原因"}
-                  type="button"
-                >
-                  {player.available ? <UserRound size={13} /> : <Info size={13} />}
-                  {player.displayName}
-                  {player.rank ? <span>{player.rank}</span> : null}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <PlayerSearchCombobox
+            activeKey={activeKey}
+            idPrefix="topbar-player"
+            isBusy={isBusy}
+            onClear={onClear}
+            onSearch={onSearch}
+            players={players}
+            query={query}
+            setQuery={setQuery}
+          />
         </div>
 
         <div className="topbar-actions">
@@ -270,7 +207,6 @@ function AppHeader({
             <span aria-hidden="true" className="switch-track">
               <span className="switch-thumb" />
             </span>
-            <span className="team-filter-label">Team Coder 过滤</span>
           </button>
           <button
             className={`connection-button connection-${status.tone}`}
@@ -282,13 +218,6 @@ function AppHeader({
             {status.icon}
             {status.label}
           </button>
-          <ExportMenu
-            allCount={allCount}
-            connected={connected}
-            currentPlayer={currentPlayer}
-            matchRangeMonths={matchRangeMonths}
-            teamCoderFilter={teamCoderFilter}
-          />
           <button
             aria-label="刷新健康状态与候选列表"
             className="refresh-button"
@@ -386,26 +315,6 @@ export default function App() {
     return () => controller.abort();
   }, [activeKey, refreshTick]);
 
-  const selectableMatches = useMemo(() => {
-    if (!overview) return [];
-    return teamCoderFilter
-      ? overview.matches.filter((match) => match.watchlistTeammates.length > 0)
-      : overview.matches;
-  }, [overview, teamCoderFilter]);
-
-  useEffect(() => {
-    if (!overview) return;
-    setSelectedBattleId((current) => {
-      if (
-        current &&
-        selectableMatches.some((match) => match.battleId === current)
-      ) {
-        return current;
-      }
-      return selectableMatches[0]?.battleId ?? null;
-    });
-  }, [overview, selectableMatches]);
-
   const isLanding = activeKey === null;
 
   useEffect(() => {
@@ -484,6 +393,9 @@ export default function App() {
     updateUrl(nextKey);
 
     if (nextKey === activeKey) {
+      setSelectedBattleId(null);
+      setDetail(null);
+      setDetailError(null);
       setRefreshTick((value) => value + 1);
       return;
     }
@@ -511,6 +423,19 @@ export default function App() {
     setRefreshTick((value) => value + 1);
   }
 
+  function toggleSelectedBattle(battleId: string) {
+    setSelectedBattleId((current) =>
+      current === battleId ? null : battleId,
+    );
+  }
+
+  function toggleTeamCoderFilter() {
+    setSelectedBattleId(null);
+    setDetail(null);
+    setDetailError(null);
+    setTeamCoderFilter((value) => !value);
+  }
+
   function openConnection(reason: string | null = null) {
     setDialogReason(reason);
     setConnectionOpen(true);
@@ -536,47 +461,24 @@ export default function App() {
   }
 
   const isBusy = overviewLoading || detailLoading;
-  const connected = Boolean(health?.ok && health.cookieConfigured);
   const matchLimit =
     overview?.matchLimit ?? health?.matchLimit ?? DEFAULT_MATCH_LIMIT;
   const matchRangeMonths =
     overview?.matchRangeMonths ??
     health?.matchRangeMonths ??
     DEFAULT_MATCH_RANGE_MONTHS;
-  const currentPlayer = overview
-    ? {
-        key: overview.player.key,
-        name: overview.player.displayName,
-      }
-    : null;
-  const allCount = Math.max(health?.watchlistCount ?? 0, players.length);
-  const updatedLabel = overview?.fetchedAt
-    ? new Date(overview.fetchedAt).toLocaleString("zh-CN", {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : null;
-
   return (
     <div className="app-shell">
       <AppHeader
         activeKey={activeKey}
-        allCount={allCount}
-        connected={connected}
-        currentPlayer={currentPlayer}
         health={health}
         healthFailed={healthFailed}
         isBusy={isBusy}
-        matchRangeMonths={matchRangeMonths}
         onClear={clearSearch}
         onOpenConnection={() => openConnection()}
         onRefresh={refreshAll}
         onSearch={searchPlayer}
-        onToggleTeamCoderFilter={() =>
-          setTeamCoderFilter((value) => !value)
-        }
+        onToggleTeamCoderFilter={toggleTeamCoderFilter}
         players={players}
         query={query}
         setQuery={setQuery}
@@ -590,11 +492,8 @@ export default function App() {
               comparison={comparison}
               comparisonError={comparisonError}
               comparisonLoading={comparisonLoading}
-              health={health}
-              healthFailed={healthFailed}
               matchLimit={matchLimit}
               matchRangeMonths={matchRangeMonths}
-              onOpenConnection={() => openConnection()}
               onSearch={searchPlayer}
               players={players}
               query={query}
@@ -604,7 +503,7 @@ export default function App() {
           </>
         ) : null}
 
-        {activeKey !== null && overviewLoading ? <OverviewSkeleton /> : null}
+        {activeKey !== null && overviewLoading ? <MatchListSkeleton /> : null}
 
         {activeKey !== null && !overviewLoading && overviewError ? (
           <ErrorState
@@ -623,76 +522,53 @@ export default function App() {
           <>
             <Overview overview={overview} teamCoderFilter={teamCoderFilter} />
 
-            <div className="retention-strip">
-              <span>
-                <Info size={15} />
-                {overview.truncated
-                  ? `还有更多记录，本次仅展示近${matchRangeMonths}个月内最新${overview.matchLimit}场`
-                  : `近${matchRangeMonths}个月内当前 ${overview.availableMatchCount}/${overview.matchLimit} 场竞技记录，已展示全部可查结果`}
-              </span>
-              {teamCoderFilter && overview.teamCoder ? (
-                <span>
-                  <Filter size={14} />
-                  Team Coder 过滤已开启 · 有效{" "}
-                  {overview.teamCoder.validMatches} 场 · 已剔除{" "}
-                  {overview.teamCoder.filteredMatches} 场
-                </span>
-              ) : null}
-              {updatedLabel ? (
-                <span>
-                  <Database size={14} />
-                  本地抓取于 {updatedLabel}
-                </span>
-              ) : null}
-            </div>
-
             {overview.matches.length ? (
-              <section className="arena-grid" aria-label="竞技对局工作区">
+              <section
+                className={`arena-grid${selectedBattleId ? " has-detail" : " is-list-only"}`}
+                aria-label="竞技对局工作区"
+              >
                 <MatchList
                   matches={overview.matches}
-                  onSelect={setSelectedBattleId}
+                  onSelect={toggleSelectedBattle}
                   selectedBattleId={selectedBattleId}
                   teamCoderFilter={teamCoderFilter}
                 />
 
-                <div className="detail-column">
-                  {detailLoading ? <DetailSkeleton /> : null}
+                {selectedBattleId ? (
+                  <div className="detail-column">
+                    {detailLoading ||
+                    (!detailError &&
+                      detail?.match.battleId !== selectedBattleId) ? (
+                      <DetailSkeleton />
+                    ) : null}
 
-                  {!detailLoading && detailError ? (
-                    <div className="panel detail-error-panel">
-                      <ErrorState
-                        message={errorMessage(detailError)}
-                        onConnect={
-                          isAuthError(detailError)
-                            ? () => openConnection(connectionReason(detailError))
-                            : undefined
-                        }
-                        onRetry={() => setRefreshTick((value) => value + 1)}
-                        title={errorTitle(detailError, true)}
-                      />
-                    </div>
-                  ) : null}
+                    {!detailLoading && detailError ? (
+                      <div className="panel detail-error-panel">
+                        <ErrorState
+                          message={errorMessage(detailError)}
+                          onConnect={
+                            isAuthError(detailError)
+                              ? () =>
+                                  openConnection(
+                                    connectionReason(detailError),
+                                  )
+                              : undefined
+                          }
+                          onRetry={() =>
+                            setRefreshTick((value) => value + 1)
+                          }
+                          title={errorTitle(detailError, true)}
+                        />
+                      </div>
+                    ) : null}
 
-                  {!detailLoading && !detailError && detail ? (
-                    <MatchDetail detail={detail} />
-                  ) : null}
-
-                  {!detailLoading &&
-                  !detailError &&
-                  !detail &&
-                  selectedBattleId === null ? (
-                    teamCoderFilter &&
-                    overview.teamCoder &&
-                    overview.teamCoder.validMatches === 0 ? (
-                      <EmptyDetailState
-                        description="当前玩家的对局中没有任何一场与 Watchlist 玩家同队；可在顶栏关闭 Team Coder 过滤查看全部对局。"
-                        title="没有符合 Team Coder 过滤的对局"
-                      />
-                    ) : (
-                      <EmptyDetailState />
-                    )
-                  ) : null}
-                </div>
+                    {!detailLoading &&
+                    !detailError &&
+                    detail?.match.battleId === selectedBattleId ? (
+                      <MatchDetail detail={detail} />
+                    ) : null}
+                  </div>
+                ) : null}
               </section>
             ) : (
               <EmptyState matchLimit={overview.matchLimit} />
@@ -700,20 +576,6 @@ export default function App() {
           </>
         ) : null}
       </main>
-
-      <footer className="app-footer">
-        <div>
-          <Sparkles size={15} />
-          <span>
-            SHYVAL 本地版 · 近 {matchRangeMonths} 个月最新 {matchLimit}{" "}
-            场竞技对局档案
-          </span>
-        </div>
-        <div>
-          <Server size={14} />
-          <span>Cookie 仅在后端内存中读取，不会写入浏览器存储</span>
-        </div>
-      </footer>
 
       <ConnectionDialog
         health={health}

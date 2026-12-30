@@ -6,10 +6,6 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { config } from "./config";
 import { AppError } from "./errors";
-import {
-  exportService,
-  XLSX_MIME_TYPE,
-} from "./export-service";
 import { playerService } from "./player-service";
 import { sessionStore } from "./session-store";
 
@@ -18,25 +14,6 @@ const SESSION_BODY_LIMIT = 24 * 1024;
 
 function isRefreshRequest(value: string | undefined): boolean {
   return value === "1" || value === "true";
-}
-
-function parseOptionalFlag(
-  value: string | undefined,
-  name: string,
-): boolean | null {
-  if (value === undefined || value.trim() === "") {
-    return null;
-  }
-  if (value === "1" || value === "true") {
-    return true;
-  }
-  if (value === "0" || value === "false") {
-    return false;
-  }
-  throw new AppError(
-    "INVALID_REQUEST",
-    `${name} 参数只支持 0 或 1。`,
-  );
 }
 
 function assertLocalOrigin(origin: string | undefined): void {
@@ -137,40 +114,6 @@ app.get(
     return context.json(detail);
   },
 );
-
-app.get("/api/export/competitive.xlsx", async (context) => {
-  const allExplicit = parseOptionalFlag(context.req.query("all"), "all");
-  const detailExplicit = parseOptionalFlag(context.req.query("detail"), "detail");
-  const teamCoderExplicit = parseOptionalFlag(
-    context.req.query("teamCoder"),
-    "teamCoder",
-  );
-  const player = context.req.query("player")?.trim() || null;
-  if (allExplicit === true && player) {
-    throw new AppError("INVALID_REQUEST", "player 与 all=1 不能同时使用。");
-  }
-  if (allExplicit === false && !player) {
-    throw new AppError("INVALID_REQUEST", "all=0 时必须指定 player。");
-  }
-
-  const all = allExplicit ?? !player;
-  const detail = detailExplicit ?? true;
-  const teamCoder = teamCoderExplicit ?? true;
-  const artifact = await exportService.exportCompetitive({
-    all,
-    player,
-    detail,
-    teamCoder,
-  });
-  const body = new Uint8Array(artifact.buffer);
-
-  return context.body(body, 200, {
-    "Content-Type": XLSX_MIME_TYPE,
-    "Content-Disposition": artifact.contentDisposition,
-    "Content-Length": String(body.byteLength),
-    "Cache-Control": "no-store",
-  });
-});
 
 app.all("/api/*", () => {
   throw new AppError("NOT_FOUND", "接口不存在。");

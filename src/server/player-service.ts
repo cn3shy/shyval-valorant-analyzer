@@ -2,6 +2,7 @@ import type {
   CompetitiveOverview,
   MatchDetail,
   MatchListItem,
+  MatchTeammate,
   PlayerOption,
   SixDimComparison,
   SixDimComparisonPlayer,
@@ -31,8 +32,7 @@ import {
 
 type Raw = Record<string, unknown>;
 
-export const EXPORT_MAX_PAGES = 60;
-export const EXPORT_SAFETY_MATCH_LIMIT = EXPORT_MAX_PAGES * 10;
+const MAX_RECORD_PAGES = 60;
 
 interface ResolvedTarget {
   key: string;
@@ -48,14 +48,6 @@ interface KnownTarget extends ResolvedTarget {
   avatarUrl: string | null;
   region: string | null;
   source: "account" | "local";
-}
-
-export interface ExportTarget {
-  key: string;
-  displayName: string;
-  available: boolean;
-  source: "account" | "local" | "watchlist";
-  reason: string | null;
 }
 
 interface ProfileBundle {
@@ -96,8 +88,6 @@ const SEARCH_TTL = 5 * 60_000;
 const SEARCH_CACHE_LIMIT = 200;
 const PAGE_SIZE = 10;
 
-type CompetitiveScope = "limited" | "all";
-
 function rangeCutoffMs(months: number, now = Date.now()): number {
   const current = new Date(now);
   const day = current.getDate();
@@ -110,10 +100,6 @@ function rangeCutoffMs(months: number, now = Date.now()): number {
   ).getDate();
   current.setDate(Math.min(day, lastDay));
   return current.getTime();
-}
-
-function scopedCacheKey(scope: CompetitiveScope, key: string): string {
-  return `${scope}:${key}`;
 }
 
 function asRecord(value: unknown): Raw {
@@ -427,18 +413,6 @@ export class PlayerService {
     return this.getPlayerOptions(generation);
   }
 
-  async getExportTargets(): Promise<ExportTarget[]> {
-    const generation = this.syncGeneration();
-    const options = await this.getPlayerOptions(generation);
-    return options.map((option) => ({
-      key: option.key,
-      displayName: option.displayName,
-      available: option.available,
-      source: option.source,
-      reason: option.available ? null : "当前无法解析该玩家",
-    }));
-  }
-
   private async searchTargets(
     identifier: string,
     generation: number,
@@ -655,7 +629,7 @@ export class PlayerService {
   private async fetchCompetitiveBattles(
     scene: string,
     generation: number,
-    limit: number | null,
+    limit: number,
   ): Promise<CompetitiveRecordsResult> {
     const { client } = this.requireClient(generation);
     const battles: Raw[] = [];
@@ -666,13 +640,9 @@ export class PlayerService {
     let retentionNotice = "";
     let truncated = false;
     const cutoff = rangeCutoffMs(this.cfg.matchRangeMonths);
-    const maxPages =
-      limit === null ? EXPORT_MAX_PAGES : Math.max(1, Math.ceil(limit / PAGE_SIZE));
+    const maxPages = Math.max(1, Math.ceil(limit / PAGE_SIZE));
 
-    while (
-      pageCount < maxPages &&
-      (limit === null || battles.length < limit)
-    ) {
+    while (pageCount < maxPages && battles.length < limit) {
       pageCount += 1;
       const page: RawRecordPage = await client.getCompetitiveRecords(scene, baton);
       this.assertGeneration(generation);
@@ -740,20 +710,17 @@ export class PlayerService {
   private clearTargetCaches(target: ResolvedTarget): void {
     const targetKey = comparable(target.key);
     this.profileCache.delete(targetKey);
-    for (const scope of ["limited", "all"] as const) {
-      const overviewKey = scopedCacheKey(scope, targetKey);
-      this.overviewCache.delete(overviewKey);
-      this.overviewInFlight.delete(overviewKey);
-      const detailPrefix = `${overviewKey}:`;
-      for (const detailKey of [...this.detailCache.keys()]) {
-        if (detailKey.startsWith(detailPrefix)) {
-          this.detailCache.delete(detailKey);
-        }
+    this.overviewCache.delete(targetKey);
+    this.overviewInFlight.delete(targetKey);
+    const detailPrefix = `${targetKey}:`;
+    for (const detailKey of [...this.detailCache.keys()]) {
+      if (detailKey.startsWith(detailPrefix)) {
+        this.detailCache.delete(detailKey);
       }
-      for (const detailKey of [...this.detailInFlight.keys()]) {
-        if (detailKey.startsWith(detailPrefix)) {
-          this.detailInFlight.delete(detailKey);
-        }
+    }
+    for (const detailKey of [...this.detailInFlight.keys()]) {
+      if (detailKey.startsWith(detailPrefix)) {
+        this.detailInFlight.delete(detailKey);
       }
     }
   }
@@ -762,9 +729,8 @@ export class PlayerService {
     target: ResolvedTarget,
     refresh: boolean,
     generation: number,
-    scope: CompetitiveScope,
   ): Promise<OverviewBundle> {
-    const cacheKey = scopedCacheKey(scope, comparable(target.key));
+    const cacheKey = comparable(target.key);
     if (refresh) {
       this.clearTargetCaches(target);
     }
@@ -784,7 +750,7 @@ export class PlayerService {
       const records = await this.fetchCompetitiveBattles(
         profile.profile.scene,
         generation,
-        scope === "all" ? null : this.cfg.matchLimit,
+        this.cfg.matchLimit,
       );
       this.assertGeneration(generation);
       const rawBattleMap = new Map<string, Raw>();
@@ -809,16 +775,13 @@ export class PlayerService {
           truncated: records.truncated,
         },
       );
-      const extras =
-        scope === "limited"
-          ? await this.loadScoreboardExtras(
-              target,
-              targetRoleId,
-              profile.profile.scene,
-              normalized.matches,
-              generation,
-            )
-          : null;
+      const extras = await this.loadScoreboardExtras(
+        target,
+        targetRoleId,
+        profile.profile.scene,
+        normalized.matches,
+        generation,
+      );
       const matches = extras
         ? normalized.matches.map((match) => ({
             ...match,
@@ -847,8 +810,7 @@ export class PlayerService {
         matches,
         sixDim,
         teamCoder,
-        matchLimit:
-          scope === "all" ? EXPORT_SAFETY_MATCH_LIMIT : this.cfg.matchLimit,
+        matchLimit: this.cfg.matchLimit,
         matchRangeMonths: this.cfg.matchRangeMonths,
         availableMatchCount: records.battles.length,
       };
@@ -888,22 +850,6 @@ export class PlayerService {
       target,
       refresh,
       generation,
-      "limited",
-    );
-    return bundle.overview;
-  }
-
-  async getCompetitiveOverviewForExport(
-    identifier: string,
-    refresh = false,
-  ): Promise<CompetitiveOverview> {
-    const generation = this.syncGeneration();
-    const target = await this.resolveTarget(identifier, generation);
-    const bundle = await this.getOverviewBundle(
-      target,
-      refresh,
-      generation,
-      "all",
     );
     return bundle.overview;
   }
@@ -1039,6 +985,16 @@ export class PlayerService {
     targetRow: Raw,
     targetKey: string,
   ): string[] {
+    return this.buildMatchTeammates(rows, targetRow, targetKey)
+      .filter((teammate) => teammate.isWatchlisted)
+      .map((teammate) => teammate.displayName);
+  }
+
+  private buildMatchTeammates(
+    rows: Raw[],
+    targetRow: Raw,
+    targetKey: string,
+  ): MatchTeammate[] {
     const targetTeam = comparable(text(targetRow.team).trim());
     if (!targetTeam) {
       return [];
@@ -1057,7 +1013,7 @@ export class PlayerService {
       return [];
     }
 
-    const teammates: string[] = [];
+    const teammates: MatchTeammate[] = [];
     const seen = new Set<string>();
     for (const row of rows) {
       if (row === targetRow) {
@@ -1071,11 +1027,24 @@ export class PlayerService {
         continue;
       }
       const norm = comparable(name);
-      if (!watchlist.has(norm) || seen.has(norm)) {
+      if (seen.has(norm)) {
         continue;
       }
       seen.add(norm);
-      teammates.push(watchlist.get(norm) ?? name);
+      const agent = asRecord(row.used_agent);
+      teammates.push({
+        key: name,
+        displayName: name,
+        agentName: text(agent.name, "未知英雄"),
+        agentIcon: safeUrl(agent.icon),
+        kills: nullableNumber(row.kill ?? row.kills) ?? 0,
+        deaths: nullableNumber(row.death ?? row.deaths) ?? 0,
+        assists: nullableNumber(row.assist ?? row.assists) ?? 0,
+        score: nullableNumber(row.score) ?? 0,
+        averageDamage: nullableNumber(row.damage) ?? 0,
+        firstKills: nullableNumber(row.first_kill_count) ?? 0,
+        isWatchlisted: watchlist.has(norm),
+      });
     }
     return teammates;
   }
@@ -1136,61 +1105,19 @@ export class PlayerService {
     return extras;
   }
 
-  async getMatchTeamCoderTeammates(
-    identifier: string,
-    battleIds: string[],
-    includeAll = false,
-    refresh = false,
-  ): Promise<Map<string, string[]>> {
-    const generation = this.syncGeneration();
-    const requested = new Set(battleIds.filter(Boolean));
-    const result = new Map<string, string[]>();
-    if (!requested.size) {
-      return result;
-    }
-
-    const target = await this.resolveTarget(identifier, generation);
-    const scope: CompetitiveScope = includeAll ? "all" : "limited";
-    const bundle = await this.getOverviewBundle(
-      target,
-      refresh,
-      generation,
-      scope,
-    );
-    const matches = bundle.overview.matches.filter((match) =>
-      requested.has(match.battleId),
-    );
-    const extras = await this.loadScoreboardExtras(
-      target,
-      bundle.targetRoleId,
-      bundle.scene,
-      matches,
-      generation,
-    );
-    for (const match of matches) {
-      const extra = extras.get(match.battleId);
-      if (extra) {
-        result.set(match.battleId, extra.watchlistTeammates);
-      }
-    }
-    return result;
-  }
-
   async getMatchDetail(
     identifier: string,
     battleIdValue: string,
     refresh = false,
-    includeAll = false,
   ): Promise<MatchDetail> {
     const generation = this.syncGeneration();
     const target = await this.resolveTarget(identifier, generation);
-    const scope: CompetitiveScope = includeAll ? "all" : "limited";
     const battleId = decodeIdentifier(battleIdValue);
     if (!battleId) {
       throw new AppError("INVALID_REQUEST", "缺少对局标识。");
     }
 
-    const cacheKey = `${scopedCacheKey(scope, comparable(target.key))}:${battleId}`;
+    const cacheKey = `${comparable(target.key)}:${battleId}`;
     const cached = this.detailCache.get(cacheKey);
     if (!refresh && cached && cached.expiresAt > Date.now()) {
       return cached.detail;
@@ -1207,15 +1134,12 @@ export class PlayerService {
         target,
         refresh,
         generation,
-        scope,
       );
       const rawBattle = bundle.rawBattleMap.get(battleId);
       if (!rawBattle) {
         throw new AppError(
           "MATCH_NOT_FOUND",
-          scope === "all"
-            ? `未在当前用户近${this.cfg.matchRangeMonths}个月全部竞技战绩中找到该场比赛。`
-            : `未在当前用户近${this.cfg.matchRangeMonths}个月最近 ${this.cfg.matchLimit} 场竞技战绩中找到该场比赛。`,
+          `未在当前用户近${this.cfg.matchRangeMonths}个月最近 ${this.cfg.matchLimit} 场竞技战绩中找到该场比赛。`,
         );
       }
 
@@ -1253,17 +1177,21 @@ export class PlayerService {
       }
 
       const match = normalizeMatchListItem(rawBattle);
-      const watchlistTeammates = this.findWatchlistTeammates(
+      const teammates = this.buildMatchTeammates(
         rows,
         targetRow,
         target.key,
       );
+      const watchlistTeammates = teammates
+        .filter((teammate) => teammate.isWatchlisted)
+        .map((teammate) => teammate.displayName);
       const detail = normalizeMatchDetail(
         match,
         scoreboard,
         targetRow,
         roundsData,
         watchlistTeammates,
+        teammates,
       );
       this.assertGeneration(generation);
       this.detailCache.set(cacheKey, {

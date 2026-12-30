@@ -1,6 +1,5 @@
 import {
   CircleAlert,
-  DatabaseZap,
   KeyRound,
   Loader2,
   RefreshCw,
@@ -67,25 +66,20 @@ export function EmptyState({ matchLimit = 100 }: { matchLimit?: number }) {
   );
 }
 
-export function OverviewSkeleton() {
+export function MatchListSkeleton() {
   return (
-    <div className="skeleton-stack" aria-label="正在加载玩家竞技数据">
-      <div className="skeleton skeleton-hero" />
-      <div className="skeleton-metrics">
+    <div
+      className="panel match-list-skeleton"
+      aria-label="正在加载比赛记录"
+    >
+      <div className="match-list-skeleton-heading">
+        <Loader2 className="skeleton-spinner" size={22} />
+        <span>正在加载比赛记录</span>
+      </div>
+      <div className="match-list-skeleton-rows">
         {Array.from({ length: 6 }, (_, index) => (
-          <div className="skeleton skeleton-metric" key={index} />
+          <div className="skeleton skeleton-match-row" key={index} />
         ))}
-      </div>
-      <div className="skeleton-distributions">
-        <div className="skeleton skeleton-distribution" />
-        <div className="skeleton skeleton-distribution" />
-      </div>
-      <div className="skeleton-workspace">
-        <div className="skeleton skeleton-list" />
-        <div className="skeleton skeleton-detail">
-          <Loader2 className="skeleton-spinner" size={26} />
-          <span>正在解析竞技战绩</span>
-        </div>
       </div>
     </div>
   );
@@ -109,27 +103,8 @@ export function DetailSkeleton() {
             <div className="skeleton skeleton-metric" key={index} />
           ))}
         </div>
-        <div className="skeleton skeleton-chart" />
+        <div className="skeleton skeleton-teammates" />
       </div>
-    </div>
-  );
-}
-
-export function EmptyDetailState({
-  title = "选择一场竞技对局",
-  description = "左侧选择比赛后，这里会展开目标玩家的完整个人参数。",
-}: {
-  title?: string;
-  description?: string;
-} = {}) {
-  return (
-    <div className="detail-empty">
-      <div className="detail-empty-orbit">
-        <DatabaseZap size={32} strokeWidth={1.5} />
-      </div>
-      <p className="state-eyebrow">MATCH TELEMETRY</p>
-      <h2>{title}</h2>
-      <p>{description}</p>
     </div>
   );
 }

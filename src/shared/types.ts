@@ -173,10 +173,18 @@ export interface MatchAchievement {
   icon: string | null;
 }
 
-export interface ParameterItem {
+export interface MatchTeammate {
   key: string;
-  label: string;
-  value: string | number | boolean | null;
+  displayName: string;
+  agentName: string;
+  agentIcon: string | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  score: number;
+  averageDamage: number;
+  firstKills: number;
+  isWatchlisted: boolean;
 }
 
 export interface MatchDetail {
@@ -230,11 +238,9 @@ export interface MatchDetail {
   rankPointChange: string | null;
   attack: RoundStats | null;
   defense: RoundStats | null;
-  rounds: RoundItem[];
-  roundsAvailable: boolean;
   achievements: MatchAchievement[];
   watchlistTeammates: string[];
-  parameters: ParameterItem[];
+  teammates: MatchTeammate[];
 }
 
 export interface ApiErrorPayload {

@@ -26,6 +26,15 @@ const radarAxes: RadarAxis[] = [
   { key: "kpr", code: "KPR", label: "回合击杀", max: 1, digits: 2 },
 ];
 
+const heroRadarLabels: Record<RadarAxisKey, string> = {
+  acs: "ACS 战斗评分",
+  opr: "OPR 首杀",
+  apr: "APR 助攻",
+  aur: "AUR 伤害",
+  spr: "SPR 存活",
+  kpr: "KPR 击杀",
+};
+
 const seriesColors = [
   "#338ced",
   "#e76624",
@@ -106,6 +115,7 @@ function RadarPlot({
   activeLabel,
   dimOthers,
   ariaLabel,
+  variant = "default",
 }: {
   items: RadarPlotItem[];
   activeKey: string | null;
@@ -113,6 +123,7 @@ function RadarPlot({
   activeLabel: string;
   dimOthers: boolean;
   ariaLabel: string;
+  variant?: "default" | "hero";
 }) {
   const activeItem =
     activeKey !== null
@@ -125,7 +136,7 @@ function RadarPlot({
   return (
     <svg
       aria-label={ariaLabel}
-      className="radar-svg"
+      className={`radar-svg${variant === "hero" ? " radar-svg-hero" : ""}`}
       role="img"
       viewBox="0 0 480 390"
     >
@@ -218,7 +229,9 @@ function RadarPlot({
               x={labelX}
               y={labelY}
             >
-              {axis.code} {axis.label}
+              {variant === "hero"
+                ? heroRadarLabels[axis.key]
+                : `${axis.code} ${axis.label}`}
             </text>
             <text
               className="radar-label-value"
@@ -237,32 +250,12 @@ function RadarPlot({
   );
 }
 
-function RadarValues({ stats }: { stats: SixDimStats }) {
-  return (
-    <div className="radar-values" role="list" aria-label="雷达数据明细">
-      {radarAxes.map((axis) => (
-        <div className="radar-value-item" key={axis.key} role="listitem">
-          <div className="radar-value-name">
-            <strong>{axis.code}</strong>
-            <span>{axis.label}</span>
-          </div>
-          <span className="radar-value-number">
-            {formatRadarValue(stats[axis.key], axis.digits)}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function RadarCard({
+export function PlayerHeroRadar({
   player,
   sixDim,
-  matchLimit,
 }: {
   player: PlayerProfile;
   sixDim: SixDimStats | null;
-  matchLimit: number;
 }) {
   const items: RadarPlotItem[] = sixDim
     ? [
@@ -278,56 +271,44 @@ export function RadarCard({
     : [];
 
   return (
-    <section className="radar-card" aria-label="雷达图">
-      <header className="section-heading">
-        <div>
-          <span className="section-index">01</span>
-          <div>
-            <p className="section-kicker">RADAR PROFILE</p>
-            <h2>雷达图</h2>
-          </div>
-        </div>
-        <RadarIcon size={21} />
-      </header>
+    <div className="hero-radar-panel" aria-label={`${player.displayName} 雷达图`}>
+      <div className="hero-radar-heading">
+        <span>
+          <RadarIcon size={14} />
+          当前玩家雷达
+        </span>
+        {sixDim ? (
+          <small>
+            {sixDim.matches} 场 · {sixDim.rounds} 回合
+          </small>
+        ) : null}
+      </div>
       {sixDim ? (
-        <div className="radar-body">
-          <div className="radar-visual">
-            <RadarPlot
-              activeKey={player.key}
-              activeLabel={player.displayName}
-              activeStats={sixDim}
-              ariaLabel={`${player.displayName} 雷达图`}
-              dimOthers={false}
-              items={items}
-            />
-            <p className="radar-caption">
-              当前查看：{player.displayName} · 最近 {sixDim.matches} 场 /{" "}
-              {sixDim.rounds} 回合
-            </p>
-          </div>
-          <div className="radar-panel">
-            <div className="radar-active-head">
-              <span
-                aria-hidden="true"
-                className="radar-player-swatch"
-                style={{ background: singleRadarColor }}
-              />
-              <div>
-                <strong>{player.displayName}</strong>
-                <span>当前查看玩家</span>
+        <>
+          <RadarPlot
+            activeKey={player.key}
+            activeLabel={player.displayName}
+            activeStats={sixDim}
+            ariaLabel={`${player.displayName} 雷达图`}
+            dimOthers={false}
+            items={items}
+            variant="hero"
+          />
+          <dl className="hero-radar-values" aria-label="雷达图数值">
+            {radarAxes.map((axis) => (
+              <div className="hero-radar-value" key={axis.key}>
+                <dt>{axis.code}</dt>
+                <dd>
+                  {formatRadarValue(sixDim[axis.key], axis.digits)}
+                </dd>
               </div>
-            </div>
-            <RadarValues stats={sixDim} />
-          </div>
-        </div>
+            ))}
+          </dl>
+        </>
       ) : (
-        <p className="muted-copy">暂无足够数据生成雷达图。</p>
+        <p className="hero-radar-empty">暂无足够数据生成雷达图。</p>
       )}
-      <p className="radar-footnote">
-        {radarFootnote}
-        统计口径为当前查询出的全部竞技对局（最多 {matchLimit} 场）。
-      </p>
-    </section>
+    </div>
   );
 }
 
@@ -576,55 +557,6 @@ export function ResidentRadarCard({
           </div>
         </div>
       </div>
-
-      <details className="radar-details">
-        <summary>查看全部玩家雷达数值</summary>
-        <div className="radar-table-wrap">
-          <table aria-label="全部玩家雷达数值" className="radar-table">
-            <thead>
-              <tr>
-                <th scope="col">玩家</th>
-                {radarAxes.map((axis) => (
-                  <th key={axis.key} scope="col">
-                    {axis.code}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {series.map((item) => (
-                <tr
-                  className={
-                    normalizeKey(item.key) === activeNorm
-                      ? "is-current"
-                      : undefined
-                  }
-                  key={item.key}
-                  title={item.error ?? undefined}
-                >
-                  <th scope="row">
-                    <span
-                      aria-hidden="true"
-                      className="radar-player-swatch"
-                      style={{ background: item.color }}
-                    />
-                    {item.displayName}
-                  </th>
-                  {radarAxes.map((axis) => (
-                    <td key={axis.key}>
-                      {item.sixDim
-                        ? formatRadarValue(item.sixDim[axis.key], axis.digits)
-                        : item.isLoading
-                          ? "…"
-                          : "—"}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
 
       <p className="radar-footnote">
         {radarFootnote}

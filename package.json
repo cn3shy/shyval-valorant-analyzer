@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.20",
-    "exceljs": "^4.4.0",
     "hono": "^4.9.0",
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",

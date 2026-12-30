@@ -1,9 +1,5 @@
-import { useState } from "react";
 import {
   Activity,
-  Award,
-  Check,
-  Clipboard,
   Clock,
   Crosshair,
   Flame,
@@ -20,6 +16,7 @@ import {
 } from "lucide-react";
 import type { MatchDetail as MatchDetailData } from "../../shared/types";
 import { RoundStatsPanel } from "./RoundStats";
+import { TeammatesPanel } from "./TeammatesPanel";
 
 interface MatchDetailProps {
   detail: MatchDetailData;
@@ -37,40 +34,8 @@ function formatNumber(value: number, maximumFractionDigits = 0) {
   }).format(value);
 }
 
-function parsePercent(value: string | null, fallback: number) {
-  if (!value) return fallback;
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function percentageOf(part: number, total: number) {
-  if (!total) return 0;
-  return (part / total) * 100;
-}
-
 export function MatchDetail({ detail }: MatchDetailProps) {
-  const [copied, setCopied] = useState(false);
   const { match } = detail;
-  const totalShots = detail.headShots + detail.bodyShots + detail.legShots;
-  const headPercent = parsePercent(
-    detail.headshotRate,
-    percentageOf(detail.headShots, totalShots),
-  );
-  const bodyPercent = parsePercent(
-    detail.bodyShotRate,
-    percentageOf(detail.bodyShots, totalShots),
-  );
-  const legPercent = parsePercent(
-    detail.legShotRate,
-    percentageOf(detail.legShots, totalShots),
-  );
-  const hits = Math.max(
-    detail.headShots + detail.bodyShots + detail.legShots,
-    1,
-  );
-  const headWidth = (detail.headShots / hits) * 100;
-  const bodyWidth = (detail.bodyShots / hits) * 100;
-  const legWidth = Math.max(0, 100 - headWidth - bodyWidth);
 
   const contributions = [
     {
@@ -122,21 +87,6 @@ export function MatchDetail({ detail }: MatchDetailProps) {
       tone: "mint",
     },
   ];
-
-  async function copyParameters() {
-    const text = JSON.stringify(
-      Object.fromEntries(detail.parameters.map((item) => [item.key, item.value])),
-      null,
-      2,
-    );
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   return (
     <article className="panel detail-panel" aria-label="对局个人详情">
@@ -308,6 +258,8 @@ export function MatchDetail({ detail }: MatchDetailProps) {
           </article>
         </section>
 
+        <TeammatesPanel teammates={detail.teammates} />
+
         {detail.achievements.length ? (
           <section className="achievement-row" aria-label="本场成就">
             {detail.achievements.map((achievement, index) => (
@@ -356,108 +308,12 @@ export function MatchDetail({ detail }: MatchDetailProps) {
             </div>
           </section>
 
-          <section className="detail-section hit-section">
-            <header className="detail-section-heading">
-              <div>
-                <p className="section-kicker">HIT PROFILE</p>
-                <h3>命中分布</h3>
-              </div>
-              <Crosshair size={19} />
-            </header>
-
-            <div className="hit-total">
-              <strong>{totalShots}</strong>
-              <span>总命中数</span>
-              <small>
-                经济值 {detail.economy !== null ? formatNumber(detail.economy) : "—"}
-              </small>
-            </div>
-            <div className="hit-segments" aria-label="头部、身体、腿部命中占比">
-              <span
-                className="hit-segment hit-head"
-                style={{ width: `${headWidth}%` }}
-              />
-              <span
-                className="hit-segment hit-body"
-                style={{ width: `${bodyWidth}%` }}
-              />
-              <span
-                className="hit-segment hit-leg"
-                style={{ width: `${legWidth}%` }}
-              />
-            </div>
-            <div className="hit-list">
-              <div>
-                <span>
-                  <i className="hit-dot hit-dot-head" />
-                  头部
-                </span>
-                <strong>{detail.headShots}</strong>
-                <small>{formatNumber(headPercent, 1)}%</small>
-              </div>
-              <div>
-                <span>
-                  <i className="hit-dot hit-dot-body" />
-                  身体
-                </span>
-                <strong>{detail.bodyShots}</strong>
-                <small>{formatNumber(bodyPercent, 1)}%</small>
-              </div>
-              <div>
-                <span>
-                  <i className="hit-dot hit-dot-leg" />
-                  腿部
-                </span>
-                <strong>{detail.legShots}</strong>
-                <small>{formatNumber(legPercent, 1)}%</small>
-              </div>
-            </div>
-            <div className="hit-footnote">
-              <Award size={14} />
-              命中比例为实际命中部位占比；精准击败率按击杀事件计算。
-            </div>
-          </section>
         </div>
 
         <RoundStatsPanel
           attack={detail.attack}
           defense={detail.defense}
-          rounds={detail.rounds}
         />
-
-        <details className="parameter-details">
-          <summary>
-            <span>
-              <Clipboard size={17} />
-              完整个人参数
-            </span>
-            <small>{detail.parameters.length} 项接口字段</small>
-          </summary>
-          <div className="parameter-toolbar">
-            <p>仅展示目标玩家本场字段，不包含登录凭证或内部场景令牌。</p>
-            <button className="button button-quiet" type="button" onClick={copyParameters}>
-              {copied ? <Check size={15} /> : <Clipboard size={15} />}
-              {copied ? "已复制" : "复制 JSON"}
-            </button>
-          </div>
-          <dl className="parameter-grid">
-            {detail.parameters.map((parameter) => (
-              <div key={parameter.key}>
-                <dt>
-                  <code>{parameter.key}</code>
-                  <span>{parameter.label}</span>
-                </dt>
-                <dd>
-                  {typeof parameter.value === "boolean"
-                    ? parameter.value
-                      ? "是"
-                      : "否"
-                    : parameter.value ?? "—"}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </details>
       </div>
     </article>
   );
