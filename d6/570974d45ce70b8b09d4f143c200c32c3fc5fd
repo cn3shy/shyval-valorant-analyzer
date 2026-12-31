@@ -1,0 +1,76 @@
+src/web/App.tsx
+  s_7a6282580e0dbd::t_3afd458afc3143 125,140
+  s_7a6282580e0dbd::t_fb530bf5dd9522 496,504,510-519
+  s_7a6282580e0dbd::t_8c6c805bbc4165 187-200,203-205,207-223
+  s_7a6282580e0dbd::t_5e8604749ed5be 252-255
+  s_7a6282580e0dbd::t_45b2e76f3f5aca 334,339
+  s_7a6282580e0dbd::t_fb9dad658f0959 359,362
+  s_7a6282580e0dbd::t_f50fda24222871 390
+  s_7a6282580e0dbd::t_2c545f29065f14 30
+  s_7a6282580e0dbd::t_deddc412d46bfd 307
+src/server/player-service.ts
+  s_7a6282580e0dbd::t_a4c705f436502b 1593-1605
+  s_7a6282580e0dbd::t_2eda8dd8d59229 19
+  s_7a6282580e0dbd::t_d25eb54d2bace1 1679-1684
+  s_7a6282580e0dbd::t_4306a43ff7e70a 3-5,16-18,20-22
+  s_7a6282580e0dbd::t_11eb83c7e4f052 1626-1629
+  s_7a6282580e0dbd::t_c1e32e7eb8ceac 211-226
+  s_7a6282580e0dbd::t_f3b963b23fa4f9 1187,1189-1192,1194-1339,1341-1385,1391-1392,1412-1413,1415-1416,1418,1449-1450,1464-1465,1469,1544-1553,1555-1582,1588,1590-1592,1606-1625,1630-1639
+  s_7a6282580e0dbd::t_30d9f333397994 1340
+  s_7a6282580e0dbd::t_c5a1a68806cace 97-101
+  s_7a6282580e0dbd::t_e2ec16950a1318 1386-1390,1393-1411,1414,1417,1419-1448,1451-1463,1466-1468,1470-1543
+  s_7a6282580e0dbd::t_6fd2719fadf8dd 1188,1193
+  s_7a6282580e0dbd::t_e8d5b7cc87a05e 1088-1126,1132,1151-1156
+  s_7a6282580e0dbd::t_90aa02045f5025 263-266
+  s_7a6282580e0dbd::t_6883601a61ad75 818
+  s_7a6282580e0dbd::t_7352dacf01d64a 1554
+  s_7a6282580e0dbd::t_4d7b6982d92922 1583-1587,1589
+src/web/components/GroupSummaryTable.tsx
+  s_7a6282580e0dbd::t_3269f24944521b 1-92
+src/web/components/GroupPage.tsx
+  s_7a6282580e0dbd::t_2ca916053c6d60 1-511,525-562
+  s_7a6282580e0dbd::t_e6e42ef3c9e514 512-524
+src/server/index.ts
+  s_7a6282580e0dbd::t_e9d7806a71dc46 100-113
+src/web/components/group-export.ts
+  s_7a6282580e0dbd::t_db7de9250e7c19 1-131,144-146,148-182,184-244
+  s_7a6282580e0dbd::t_8f33aac990d836 132-143,147
+  s_7a6282580e0dbd::t_867c27739a622e 183
+README.md
+  s_7a6282580e0dbd::t_cd3c18840914a9 108,112
+  s_7a6282580e0dbd::t_7bd61b7b3bab7f 14
+  s_7a6282580e0dbd::t_7d3a276f72f9f4 113
+docs/superpowers/specs/2026-12-31-group-stats-design.md
+  s_7a6282580e0dbd::t_f49d7d33e04a55 29,32
+  s_7a6282580e0dbd::t_9ee3b82f3b8a8d 49
+  s_7a6282580e0dbd::t_1e712f918ab82d 1-28,30-31,33-48,50-93
+src/shared/types.ts
+  s_7a6282580e0dbd::t_4e6f45a4c3e94d 246-315,317-323
+  s_7a6282580e0dbd::t_bb1487ecd0312d 316
+src/web/components/GroupMatchRecords.tsx
+  s_7a6282580e0dbd::t_2b31441a048d6a 1-166
+src/web/api.ts
+  s_7a6282580e0dbd::t_2ea1673fb152c6 128-153
+  s_7a6282580e0dbd::t_2051131fd9f605 6
+src/web/styles.css
+  s_7a6282580e0dbd::t_ce4e35cf0e8164 5399-6073
+src/server/group-report.ts
+  s_7a6282580e0dbd::t_6649fd66b1b096 124
+  s_7a6282580e0dbd::t_6b326a927aaa0b 1-123,125-397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6570974d45ce70b8b09d4f143c200c32c3fc5fd",
+  "prompts": {},
+  "sessions": {
+    "s_7a6282580e0dbd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24bce638-ccb7-4423-9ee4-8b7d3e6c27cf",
+        "model": "deepseek-pansofthk/deepseek-flash"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
