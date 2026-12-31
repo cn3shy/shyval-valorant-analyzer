@@ -8,6 +8,12 @@ import { config } from "./config";
 import { AppError } from "./errors";
 import { playerService } from "./player-service";
 import { sessionStore } from "./session-store";
+import {
+  addWatchlistEntry,
+  listWatchlist,
+  removeWatchlistEntry,
+} from "./watchlist-store";
+import type { Context } from "hono";
 
 const app = new Hono();
 const SESSION_BODY_LIMIT = 24 * 1024;
@@ -35,6 +41,23 @@ function assertLocalOrigin(origin: string | undefined): void {
     "PERMISSION_DENIED",
     "会话 Cookie 仅允许从本机页面提交。",
   );
+}
+
+async function readJsonBody(
+  context: Context,
+): Promise<Record<string, unknown>> {
+  const rawBody = await context.req.text();
+  if (Buffer.byteLength(rawBody, "utf8") > SESSION_BODY_LIMIT) {
+    throw new AppError("INVALID_REQUEST", "请求体过大。");
+  }
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    throw new AppError("INVALID_REQUEST", "请求体必须是有效的 JSON。");
+  }
 }
 
 function parseSessionCookiePayload(rawBody: string): string {
@@ -97,16 +120,32 @@ app.get("/api/players", async (context) => {
   return context.json(players);
 });
 
+app.get("/api/watchlist", (context) => {
+  return context.json(listWatchlist());
+});
+
+app.post("/api/watchlist", async (context) => {
+  const body = await readJsonBody(context);
+  return context.json(addWatchlistEntry(body.key));
+});
+
+app.delete("/api/watchlist", async (context) => {
+  const body = await readJsonBody(context);
+  return context.json(removeWatchlistEntry(body.key));
+});
+
 app.get("/api/group/competitive/report", async (context) => {
   const players = context.req.queries("player") ?? [];
   const from = context.req.query("from");
   const to = context.req.query("to");
   const refresh = isRefreshRequest(context.req.query("refresh"));
+  const teamCoderFilter = context.req.query("watchlist") === "1";
   const report = await playerService.getGroupReport({
     players,
     from,
     to,
     refresh,
+    teamCoderFilter,
   });
   return context.json(report);
 });

@@ -13,7 +13,6 @@ import type {
   PlayerOption,
 } from "../../shared/types";
 import { ApiRequestError, getGroupCompetitiveReport } from "../api";
-import { GroupMatchRecords } from "./GroupMatchRecords";
 import { GroupSummaryTable } from "./GroupSummaryTable";
 import { copyReportText, downloadReportCsv } from "./group-export";
 import { ErrorState } from "./States";
@@ -21,6 +20,7 @@ import { ErrorState } from "./States";
 interface GroupPageProps {
   players: PlayerOption[];
   refreshTick: number;
+  teamCoderFilter: boolean;
   onNotify: (message: string) => void;
   onOpenConnection: (reason?: string | null) => void;
 }
@@ -151,6 +151,7 @@ function connectionReason(error: unknown) {
 export function GroupPage({
   players,
   refreshTick,
+  teamCoderFilter,
   onNotify,
   onOpenConnection,
 }: GroupPageProps) {
@@ -168,6 +169,14 @@ export function GroupPage({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [localRefreshKey, setLocalRefreshKey] = useState(0);
+  const [appliedPlayers, setAppliedPlayers] = useState<string[]>(
+    initial.players,
+  );
+  const [appliedRange, setAppliedRange] = useState({
+    from: initial.from,
+    to: initial.to,
+  });
+  const [appliedFilter, setAppliedFilter] = useState(teamCoderFilter);
   const refreshRequested = useRef(false);
   const lastRefreshTick = useRef(refreshTick);
 
@@ -202,7 +211,11 @@ export function GroupPage({
     refreshRequested.current = false;
     lastRefreshTick.current = refreshTick;
 
-    if (!selectedPlayers.length || !rangeFrom || !rangeTo) {
+    if (
+      !appliedPlayers.length ||
+      !appliedRange.from ||
+      !appliedRange.to
+    ) {
       setReport(null);
       setError(null);
       setLoading(false);
@@ -214,10 +227,11 @@ export function GroupPage({
     setError(null);
     setReport(null);
     getGroupCompetitiveReport(
-      selectedPlayers,
-      rangeFrom,
-      rangeTo,
+      appliedPlayers,
+      appliedRange.from,
+      appliedRange.to,
       refresh,
+      appliedFilter,
       controller.signal,
     )
       .then((response) => setReport(response))
@@ -230,7 +244,7 @@ export function GroupPage({
       });
 
     return () => controller.abort();
-  }, [selectedPlayers, rangeFrom, rangeTo, refreshTick, localRefreshKey]);
+  }, [appliedPlayers, appliedRange, appliedFilter, refreshTick, localRefreshKey]);
 
   function togglePlayer(key: string) {
     setSelectedPlayers((current) =>
@@ -269,6 +283,28 @@ export function GroupPage({
   function requestRefresh() {
     refreshRequested.current = true;
     setLocalRefreshKey((value) => value + 1);
+  }
+
+  function samePlayers(left: string[], right: string[]) {
+    return (
+      left.length === right.length &&
+      left.every((item) => right.some((key) => sameKey(item, key)))
+    );
+  }
+
+  function applyQuery() {
+    if (!selectedPlayers.length || !rangeFrom || !rangeTo) return;
+    if (
+      samePlayers(selectedPlayers, appliedPlayers) &&
+      rangeFrom === appliedRange.from &&
+      rangeTo === appliedRange.to &&
+      teamCoderFilter === appliedFilter
+    ) {
+      return;
+    }
+    setAppliedPlayers(selectedPlayers);
+    setAppliedRange({ from: rangeFrom, to: rangeTo });
+    setAppliedFilter(teamCoderFilter);
   }
 
   async function handleCopy() {
@@ -429,6 +465,21 @@ export function GroupPage({
                 （北京时间）
               </span>
             )}
+            <button
+              className="button button-primary group-query-button"
+              disabled={
+                loading ||
+                !selectedPlayers.length ||
+                (samePlayers(selectedPlayers, appliedPlayers) &&
+                  rangeFrom === appliedRange.from &&
+                  rangeTo === appliedRange.to &&
+                  teamCoderFilter === appliedFilter)
+              }
+              onClick={applyQuery}
+              type="button"
+            >
+              查询
+            </button>
           </div>
         </div>
       </section>
@@ -436,7 +487,7 @@ export function GroupPage({
       <div className="group-action-row">
         <button
           className="button button-secondary"
-          disabled={loading || !selectedPlayers.length}
+          disabled={loading || !appliedPlayers.length}
           onClick={requestRefresh}
           type="button"
         >
@@ -469,16 +520,16 @@ export function GroupPage({
         ) : null}
       </div>
 
-      {!selectedPlayers.length ? (
+      {!appliedPlayers.length ? (
         <div className="panel group-hint">
           <h2>选择玩家开始统计</h2>
           <p>
-            在“添加玩家”中勾选 Watchlist 玩家或输入完整游戏 ID，默认统计今天的对局。
+            在“添加玩家”中勾选 Watchlist 玩家或输入完整游戏 ID，选好后点击“查询”开始统计。
           </p>
         </div>
       ) : null}
 
-      {selectedPlayers.length && error && !loading ? (
+      {appliedPlayers.length && error && !loading ? (
         <ErrorState
           message={errorMessage(error)}
           onConnect={
@@ -491,7 +542,7 @@ export function GroupPage({
         />
       ) : null}
 
-      {selectedPlayers.length && loading && !report ? (
+      {appliedPlayers.length && loading && !report ? (
         <div className="panel group-loading-card" role="status">
           <Loader2 className="spin" size={20} />
           <span>正在读取所选玩家的战绩并汇总，请稍候…</span>
@@ -542,7 +593,6 @@ export function GroupPage({
           {report.totalMatches > 0 ? (
             <>
               <GroupSummaryTable players={report.players} />
-              <GroupMatchRecords matches={report.matches} />
             </>
           ) : (
             <div className="panel group-hint">

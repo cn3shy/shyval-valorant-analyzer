@@ -33,6 +33,7 @@ import { MatchDetail } from "./components/MatchDetail";
 import { MatchList } from "./components/MatchList";
 import { Overview } from "./components/Overview";
 import { PlayerSearchCombobox } from "./components/PlayerSearchCombobox";
+import { WatchlistPage } from "./components/WatchlistPage";
 import {
   DetailSkeleton,
   EmptyState,
@@ -137,7 +138,7 @@ function AppHeader({
   onToggleTeamCoderFilter: () => void;
   players: PlayerOption[];
   query: string;
-  route: "player" | "group";
+  route: "player" | "group" | "list";
   setQuery: (query: string) => void;
   teamCoderFilter: boolean;
 }) {
@@ -249,9 +250,9 @@ function AppHeader({
 }
 
 export default function App() {
-  const route = useMemo<"player" | "group">(() => {
+  const route = useMemo<"player" | "group" | "list">(() => {
     const path = window.location.pathname.replace(/\/+$/, "");
-    return path === "/group" ? "group" : "player";
+    return path === "/group" ? "group" : path === "/list" ? "list" : "player";
   }, []);
   const initialPlayer = useMemo(getInitialPlayer, []);
   const [query, setQuery] = useState(initialPlayer || "");
@@ -513,8 +514,11 @@ export default function App() {
             onOpenConnection={(reason = null) => openConnection(reason)}
             players={players}
             refreshTick={refreshTick}
+            teamCoderFilter={teamCoderFilter}
           />
         ) : null}
+
+        {route === "list" ? <WatchlistPage onNotify={setToast} /> : null}
 
         {route === "player" && activeKey === null ? (
           <>

@@ -7,6 +7,8 @@ import type {
   MatchDetail,
   PlayerOption,
   SixDimComparison,
+  WatchlistMutationResult,
+  WatchlistStatus,
 } from "../shared/types";
 
 export class ApiRequestError extends Error {
@@ -89,6 +91,28 @@ export function getPlayers(signal?: AbortSignal): Promise<PlayerOption[]> {
   return requestJson<PlayerOption[]>("/api/players", { signal });
 }
 
+export function getWatchlist(signal?: AbortSignal): Promise<WatchlistStatus> {
+  return requestJson<WatchlistStatus>("/api/watchlist", { signal });
+}
+
+export function addWatchlistEntry(
+  key: string,
+): Promise<WatchlistMutationResult> {
+  return requestJson<WatchlistMutationResult>("/api/watchlist", {
+    method: "POST",
+    body: JSON.stringify({ key }),
+  });
+}
+
+export function removeWatchlistEntry(
+  key: string,
+): Promise<WatchlistMutationResult> {
+  return requestJson<WatchlistMutationResult>("/api/watchlist", {
+    method: "DELETE",
+    body: JSON.stringify({ key }),
+  });
+}
+
 export function connectSession(cookie: string): Promise<AppStatus> {
   const payload: ConnectSessionPayload = { cookie };
   return requestJson<AppStatus>("/api/session", {
@@ -130,6 +154,7 @@ export function getGroupCompetitiveReport(
   from: string,
   to: string,
   refresh: boolean,
+  teamCoderFilter: boolean,
   signal?: AbortSignal,
 ): Promise<GroupCompetitiveReport> {
   const params = new URLSearchParams();
@@ -145,6 +170,7 @@ export function getGroupCompetitiveReport(
   if (refresh) {
     params.set("refresh", "1");
   }
+  params.set("watchlist", teamCoderFilter ? "1" : "0");
   return requestJson<GroupCompetitiveReport>(
     `/api/group/competitive/report?${params.toString()}`,
     { signal },

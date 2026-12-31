@@ -1236,9 +1236,11 @@ export class PlayerService {
     from?: string | null;
     to?: string | null;
     refresh?: boolean;
+    teamCoderFilter?: boolean;
   }): Promise<GroupCompetitiveReport> {
     const generation = this.syncGeneration();
     const refresh = input.refresh === true;
+    const teamCoderFilter = input.teamCoderFilter === true;
 
     const rawKeys: string[] = [];
     const seenKeys = new Set<string>();
@@ -1543,6 +1545,8 @@ export class PlayerService {
     );
 
     const matches: GroupMatch[] = [];
+    let teamCoderKept = 0;
+    let teamCoderFiltered = 0;
     for (const [battleId, battle] of battleMap) {
       const rows = scoreboards.get(battleId);
       if (!rows) {
@@ -1554,6 +1558,23 @@ export class PlayerService {
         descriptors[battle.ownerIndex]?.roleId ??
         ownerSlot.target?.roleId ??
         null;
+      if (teamCoderFilter) {
+        const hasWatchlistTeammate = descriptors.some((descriptor) => {
+          const row = findScoreboardRow(
+            rows,
+            descriptor,
+            descriptor.key === ownerSlot.key ? ownerRoleId : null,
+          );
+          return row
+            ? this.findWatchlistTeammates(rows, row, descriptor.key).length > 0
+            : false;
+        });
+        if (!hasWatchlistTeammate) {
+          teamCoderFiltered += 1;
+          continue;
+        }
+        teamCoderKept += 1;
+      }
       matches.push(
         buildGroupMatch(
           {
@@ -1580,6 +1601,11 @@ export class PlayerService {
     }));
 
     const notices: string[] = [];
+    if (teamCoderFilter) {
+      notices.push(
+        `已按 Team Coder 过滤：仅统计同队包含至少 1 名 Watchlist 玩家的对局（有效 ${teamCoderKept} 局 / 过滤 ${teamCoderFiltered} 局）。`,
+      );
+    }
     for (let index = 0; index < slots.length; index += 1) {
       const slot = slots[index];
       if (!slot.error || recordsBySlot.has(index)) {

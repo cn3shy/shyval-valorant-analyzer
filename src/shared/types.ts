@@ -25,6 +25,16 @@ export interface PlayerOption {
   available: boolean;
 }
 
+export interface WatchlistStatus {
+  fileConfigured: boolean;
+  players: string[];
+}
+
+export interface WatchlistMutationResult {
+  changed: boolean;
+  players: string[];
+}
+
 export interface PlayerProfile {
   key: string;
   displayName: string;

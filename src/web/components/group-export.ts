@@ -2,6 +2,8 @@ import type {
   GroupCompetitiveReport,
   GroupMatch,
   GroupMatchPlayer,
+  GroupPlayerSummary,
+  GroupReportPlayer,
   MatchOutcome,
 } from "../../shared/types";
 
@@ -11,20 +13,68 @@ export const outcomeText: Record<MatchOutcome, string> = {
   draw: "平",
 };
 
-const SUMMARY_HEADERS = [
+const TOTAL_HEADERS = [
   "玩家",
   "场次",
   "胜-负",
   "胜率",
   "正负值",
   "总 K/D/A",
-  "场均 K/D/A",
   "KDA",
+];
+
+const AVG_HEADERS = [
+  "玩家",
+  "场均正负值",
+  "场均 K/D/A",
   "场均战斗评分",
   "场均表现评分",
   "回合均伤",
   "场均首杀",
 ];
+
+function sortedByAvgDiff(report: GroupCompetitiveReport): GroupReportPlayer[] {
+  return [...report.players].sort((left, right) => {
+    const leftDiff = avgKillDeathDiff(left.summary);
+    const rightDiff = avgKillDeathDiff(right.summary);
+    return (
+      (rightDiff ?? Number.NEGATIVE_INFINITY) -
+      (leftDiff ?? Number.NEGATIVE_INFINITY)
+    );
+  });
+}
+
+function totalSummaryRows(report: GroupCompetitiveReport): string[][] {
+  return sortedByAvgDiff(report).map((player) => {
+    const summary = player.summary;
+    return [
+      player.displayName,
+      String(summary.matches),
+      summary.draws
+        ? `${summary.wins}-${summary.losses}-${summary.draws}`
+        : `${summary.wins}-${summary.losses}`,
+      `${formatMetric(summary.winRate, 1)}%`,
+      formatSigned(summary.killDeathDiff),
+      `${summary.totalKills}/${summary.totalDeaths}/${summary.totalAssists}`,
+      summary.kda.toFixed(2),
+    ];
+  });
+}
+
+function avgSummaryRows(report: GroupCompetitiveReport): string[][] {
+  return sortedByAvgDiff(report).map((player) => {
+    const summary = player.summary;
+    return [
+      player.displayName,
+      formatAvgDiff(avgKillDeathDiff(summary)),
+      `${formatMetric(summary.avgKills, 1)}/${formatMetric(summary.avgDeaths, 1)}/${formatMetric(summary.avgAssists, 1)}`,
+      formatMetric(summary.avgScore, 1),
+      formatMetric(summary.avgPerformanceScore, 1),
+      formatMetric(summary.avgAdr, 1),
+      formatMetric(summary.avgFirstKills, 1),
+    ];
+  });
+}
 
 const DETAIL_HEADERS = [
   "时间",
@@ -55,26 +105,14 @@ export function formatSigned(value: number): string {
   return value > 0 ? `+${value}` : String(value);
 }
 
-function summaryRows(report: GroupCompetitiveReport): string[][] {
-  return report.players.map((player) => {
-    const summary = player.summary;
-    return [
-      player.displayName,
-      String(summary.matches),
-      summary.draws
-        ? `${summary.wins}-${summary.losses}-${summary.draws}`
-        : `${summary.wins}-${summary.losses}`,
-      `${formatMetric(summary.winRate, 1)}%`,
-      formatSigned(summary.killDeathDiff),
-      `${summary.totalKills}/${summary.totalDeaths}/${summary.totalAssists}`,
-      `${formatMetric(summary.avgKills, 1)}/${formatMetric(summary.avgDeaths, 1)}/${formatMetric(summary.avgAssists, 1)}`,
-      summary.kda.toFixed(2),
-      formatMetric(summary.avgScore, 1),
-      formatMetric(summary.avgPerformanceScore, 1),
-      formatMetric(summary.avgAdr, 1),
-      formatMetric(summary.avgFirstKills, 1),
-    ];
-  });
+export function avgKillDeathDiff(summary: GroupPlayerSummary): number | null {
+  return summary.matches > 0 ? summary.killDeathDiff / summary.matches : null;
+}
+
+export function formatAvgDiff(value: number | null): string {
+  if (value === null) return "—";
+  const rounded = Number(value.toFixed(1));
+  return rounded > 0 ? `+${formatMetric(rounded, 1)}` : formatMetric(rounded, 1);
 }
 
 function detailRow(match: GroupMatch, player: GroupMatchPlayer): string[] {
@@ -152,9 +190,15 @@ export function buildReportText(report: GroupCompetitiveReport): string {
     }
   }
 
-  lines.push("", "【汇总】");
-  lines.push(SUMMARY_HEADERS.join(" | "));
-  for (const row of summaryRows(report)) {
+  lines.push("", "【汇总·场均】");
+  lines.push(AVG_HEADERS.join(" | "));
+  for (const row of avgSummaryRows(report)) {
+    lines.push(row.join(" | "));
+  }
+
+  lines.push("", "【汇总·总体】");
+  lines.push(TOTAL_HEADERS.join(" | "));
+  for (const row of totalSummaryRows(report)) {
     lines.push(row.join(" | "));
   }
 
@@ -185,9 +229,15 @@ export function buildReportCsv(report: GroupCompetitiveReport): string {
     lines.push(csvLine([`提示：${notice}`]));
   }
   lines.push("");
-  lines.push(csvLine(["汇总"]));
-  lines.push(csvLine(SUMMARY_HEADERS));
-  for (const row of summaryRows(report)) {
+  lines.push(csvLine(["汇总·场均"]));
+  lines.push(csvLine(AVG_HEADERS));
+  for (const row of avgSummaryRows(report)) {
+    lines.push(csvLine(row));
+  }
+  lines.push("");
+  lines.push(csvLine(["汇总·总体"]));
+  lines.push(csvLine(TOTAL_HEADERS));
+  for (const row of totalSummaryRows(report)) {
     lines.push(csvLine(row));
   }
   lines.push("");
