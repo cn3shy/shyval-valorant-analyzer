@@ -1,5 +1,8 @@
 import type {
   CompetitiveOverview,
+  GroupCompetitiveReport,
+  GroupMatch,
+  GroupReportPlayer,
   MatchDetail,
   MatchListItem,
   MatchTeammate,
@@ -10,6 +13,13 @@ import type {
 import { setTimeout as sleep } from "node:timers/promises";
 import { config, type AppConfig } from "./config";
 import { AppError } from "./errors";
+import {
+  buildGroupMatch,
+  buildGroupSummary,
+  findScoreboardRow,
+  parseGroupDateRange,
+  type GroupParticipantDescriptor,
+} from "./group-report";
 import {
   type RawProfileResult,
   type RawRecordPage,
@@ -84,6 +94,11 @@ const OVERVIEW_TTL = 90_000;
 const DETAIL_TTL = 5 * 60_000;
 const COMPARISON_TTL = 5 * 60_000;
 const COMPARISON_PLAYER_CONCURRENCY = 2;
+const SCOREBOARD_TTL = 5 * 60_000;
+const GROUP_RECORDS_TTL = 60_000;
+const MAX_GROUP_PLAYERS = 10;
+const GROUP_PLAYER_CONCURRENCY = 2;
+const GROUP_SCOREBOARD_CONCURRENCY = 8;
 const SEARCH_TTL = 5 * 60_000;
 const SEARCH_CACHE_LIMIT = 200;
 const PAGE_SIZE = 10;
@@ -193,6 +208,22 @@ export class PlayerService {
   private sixDimComparisonInFlight: Promise<SixDimComparison> | null = null;
   private readonly detailCache = new Map<string, DetailCacheEntry>();
   private readonly detailInFlight = new Map<string, Promise<MatchDetail>>();
+  private readonly scoreboardCache = new Map<
+    string,
+    { value: Record<string, unknown>; expiresAt: number }
+  >();
+  private readonly scoreboardInFlight = new Map<
+    string,
+    Promise<Record<string, unknown>>
+  >();
+  private readonly groupRecordsCache = new Map<
+    string,
+    CompetitiveRecordsResult & { expiresAt: number }
+  >();
+  private readonly groupRecordsInFlight = new Map<
+    string,
+    Promise<CompetitiveRecordsResult>
+  >();
   private readonly searchCache = new Map<
     string,
     { value: ResolvedTarget[]; expiresAt: number }
@@ -229,6 +260,10 @@ export class PlayerService {
     this.sixDimComparisonInFlight = null;
     this.detailCache.clear();
     this.detailInFlight.clear();
+    this.scoreboardCache.clear();
+    this.scoreboardInFlight.clear();
+    this.groupRecordsCache.clear();
+    this.groupRecordsInFlight.clear();
     this.searchCache.clear();
     this.searchInFlight.clear();
     this.selfUuidCache = null;
@@ -780,6 +815,7 @@ export class PlayerService {
         targetRoleId,
         profile.profile.scene,
         normalized.matches,
+        refresh,
         generation,
       );
       const matches = extras
@@ -1049,11 +1085,51 @@ export class PlayerService {
     return teammates;
   }
 
+  private async getScoreboardCached(
+    scene: string,
+    battleId: string,
+    refresh: boolean,
+    generation: number,
+  ): Promise<Record<string, unknown>> {
+    const cacheKey = `${scene}:${battleId}`;
+    const cached = this.scoreboardCache.get(cacheKey);
+    if (!refresh && cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+    if (!refresh) {
+      const pending = this.scoreboardInFlight.get(cacheKey);
+      if (pending) {
+        return pending;
+      }
+    }
+
+    const request = (async () => {
+      const { client } = this.requireClient(generation);
+      const scoreboard = await client.getScoreboard(scene, battleId);
+      this.assertGeneration(generation);
+      this.scoreboardCache.set(cacheKey, {
+        value: scoreboard,
+        expiresAt: Date.now() + SCOREBOARD_TTL,
+      });
+      return scoreboard;
+    })();
+
+    this.scoreboardInFlight.set(cacheKey, request);
+    try {
+      return await request;
+    } finally {
+      if (this.scoreboardInFlight.get(cacheKey) === request) {
+        this.scoreboardInFlight.delete(cacheKey);
+      }
+    }
+  }
+
   private async loadScoreboardExtras(
     target: ResolvedTarget,
     targetRoleId: string | null,
     scene: string,
     matches: MatchListItem[],
+    refresh: boolean,
     generation: number,
   ): Promise<Map<string, ScoreboardPlayerExtra>> {
     const extras = new Map<string, ScoreboardPlayerExtra>();
@@ -1064,7 +1140,6 @@ export class PlayerService {
       return extras;
     }
 
-    const { client } = this.requireClient(generation);
     const concurrency = Math.min(8, pending.length);
     let cursor = 0;
 
@@ -1073,8 +1148,12 @@ export class PlayerService {
         const match = pending[cursor];
         cursor += 1;
         try {
-          const scoreboard = await client.getScoreboard(scene, match.battleId);
-          this.assertGeneration(generation);
+          const scoreboard = await this.getScoreboardCached(
+            scene,
+            match.battleId,
+            refresh,
+            generation,
+          );
           const rows = asArray(scoreboard.scoreboard).map(asRecord);
           const row = this.findTargetRow(rows, target, targetRoleId);
           if (!row) {
@@ -1103,6 +1182,459 @@ export class PlayerService {
 
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
     return extras;
+  }
+
+  private async getGroupRecords(
+    cacheKeyValue: string,
+    scene: string,
+    refresh: boolean,
+    generation: number,
+  ): Promise<CompetitiveRecordsResult> {
+    const cacheKey = comparable(cacheKeyValue);
+    const cached = this.groupRecordsCache.get(cacheKey);
+    if (!refresh && cached && cached.expiresAt > Date.now()) {
+      return cached;
+    }
+    if (!refresh) {
+      const pending = this.groupRecordsInFlight.get(cacheKey);
+      if (pending) {
+        return pending;
+      }
+    }
+
+    const request = (async () => {
+      const records = await this.fetchCompetitiveBattles(
+        scene,
+        generation,
+        this.cfg.matchLimit,
+      );
+      this.assertGeneration(generation);
+      const value: CompetitiveRecordsResult = {
+        battles: records.battles,
+        retentionNotice: records.retentionNotice,
+        truncated: records.truncated,
+      };
+      this.groupRecordsCache.set(cacheKey, {
+        ...value,
+        expiresAt: Date.now() + GROUP_RECORDS_TTL,
+      });
+      return value;
+    })();
+
+    this.groupRecordsInFlight.set(cacheKey, request);
+    try {
+      return await request;
+    } finally {
+      if (this.groupRecordsInFlight.get(cacheKey) === request) {
+        this.groupRecordsInFlight.delete(cacheKey);
+      }
+    }
+  }
+
+  async getGroupReport(input: {
+    players: string[];
+    from?: string | null;
+    to?: string | null;
+    refresh?: boolean;
+  }): Promise<GroupCompetitiveReport> {
+    const generation = this.syncGeneration();
+    const refresh = input.refresh === true;
+
+    const rawKeys: string[] = [];
+    const seenKeys = new Set<string>();
+    for (const value of input.players) {
+      const key = decodeIdentifier(value);
+      if (!key) {
+        continue;
+      }
+      const lowered = comparable(key);
+      if (seenKeys.has(lowered)) {
+        continue;
+      }
+      seenKeys.add(lowered);
+      rawKeys.push(key);
+    }
+    if (!rawKeys.length) {
+      throw new AppError("INVALID_REQUEST", "请至少选择一名玩家。");
+    }
+    if (rawKeys.length > MAX_GROUP_PLAYERS) {
+      throw new AppError(
+        "INVALID_REQUEST",
+        `最多同时统计 ${MAX_GROUP_PLAYERS} 名玩家。`,
+      );
+    }
+    const range = parseGroupDateRange(input.from, input.to);
+
+    interface GroupPlayerSlot {
+      key: string;
+      displayName: string;
+      target: ResolvedTarget | null;
+      error: string | null;
+    }
+
+    const slots: GroupPlayerSlot[] = new Array(rawKeys.length);
+    let resolveCursor = 0;
+    const resolveWorker = async () => {
+      while (resolveCursor < rawKeys.length) {
+        const index = resolveCursor;
+        resolveCursor += 1;
+        const rawKey = rawKeys[index];
+        try {
+          const target = await this.resolveTarget(rawKey, generation);
+          slots[index] = {
+            key: target.key,
+            displayName: target.displayName,
+            target,
+            error: null,
+          };
+        } catch (error) {
+          if (
+            error instanceof AppError &&
+            (error.code === "AUTH_EXPIRED" ||
+              error.code === "SESSION_CHANGED")
+          ) {
+            throw error;
+          }
+          slots[index] = {
+            key: rawKey,
+            displayName: rawKey,
+            target: null,
+            error: error instanceof AppError ? error.message : "玩家解析失败。",
+          };
+        }
+      }
+    };
+    await Promise.all(
+      Array.from(
+        { length: Math.min(GROUP_PLAYER_CONCURRENCY, rawKeys.length) },
+        () => resolveWorker(),
+      ),
+    );
+    this.assertGeneration(generation);
+
+    interface LoadedRecords {
+      battles: Raw[];
+      truncated: boolean;
+      scene: string;
+    }
+
+    const recordsBySlot = new Map<number, LoadedRecords>();
+    const loadableIndices = slots
+      .map((slot, index) => (slot.target ? index : -1))
+      .filter((index) => index >= 0);
+
+    let loadCursor = 0;
+    const loadWorker = async () => {
+      while (loadCursor < loadableIndices.length) {
+        const slotIndex = loadableIndices[loadCursor];
+        loadCursor += 1;
+        const slot = slots[slotIndex];
+        const target = slot.target;
+        if (!target) {
+          continue;
+        }
+        try {
+          const profile = await this.getProfileBundle(target, refresh, generation);
+          const scene = profile.profile.scene;
+          const records = await this.getGroupRecords(
+            comparable(target.key),
+            scene,
+            refresh,
+            generation,
+          );
+          recordsBySlot.set(slotIndex, {
+            battles: records.battles,
+            truncated: records.truncated,
+            scene,
+          });
+        } catch (error) {
+          if (
+            error instanceof AppError &&
+            (error.code === "AUTH_EXPIRED" ||
+              error.code === "SESSION_CHANGED")
+          ) {
+            throw error;
+          }
+          slot.error =
+            error instanceof AppError ? error.message : "战绩列表获取失败。";
+        }
+      }
+    };
+    if (loadableIndices.length) {
+      await Promise.all(
+        Array.from(
+          {
+            length: Math.min(
+              GROUP_PLAYER_CONCURRENCY,
+              loadableIndices.length,
+            ),
+          },
+          () => loadWorker(),
+        ),
+      );
+    }
+    this.assertGeneration(generation);
+
+    interface UnionBattle {
+      ownerIndex: number;
+      rawBattle: Raw;
+      listItem: MatchListItem;
+      scene: string;
+    }
+
+    const battleMap = new Map<string, UnionBattle>();
+    const collectUnion = () => {
+      battleMap.clear();
+      for (let index = 0; index < slots.length; index += 1) {
+        const loaded = recordsBySlot.get(index);
+        if (!loaded) {
+          continue;
+        }
+        for (const rawBattle of loaded.battles) {
+          const battleId = optionalText(rawBattle.battle_id);
+          if (!battleId || battleMap.has(battleId)) {
+            continue;
+          }
+          const listItem = normalizeMatchListItem(rawBattle);
+          if (
+            !listItem.timestamp ||
+            listItem.timestamp < range.fromTs ||
+            listItem.timestamp >= range.toTs
+          ) {
+            continue;
+          }
+          battleMap.set(battleId, {
+            ownerIndex: index,
+            rawBattle,
+            listItem,
+            scene: loaded.scene,
+          });
+        }
+      }
+    };
+
+    const scoreboards = new Map<string, Raw[]>();
+    const attemptedBattleIds = new Set<string>();
+    let scoreboardFailures = 0;
+    const fetchScoreboards = async () => {
+      const pendingBattles = [...battleMap.entries()].filter(
+        ([battleId]) => !attemptedBattleIds.has(battleId),
+      );
+      let scoreboardCursor = 0;
+      const scoreboardWorker = async () => {
+        while (scoreboardCursor < pendingBattles.length) {
+          const [battleId, battle] = pendingBattles[scoreboardCursor];
+          scoreboardCursor += 1;
+          attemptedBattleIds.add(battleId);
+          try {
+            const scoreboard = await this.getScoreboardCached(
+              battle.scene,
+              battleId,
+              refresh,
+              generation,
+            );
+            scoreboards.set(
+              battleId,
+              asArray(scoreboard.scoreboard).map(asRecord),
+            );
+          } catch (error) {
+            if (
+              error instanceof AppError &&
+              (error.code === "AUTH_EXPIRED" ||
+                error.code === "SESSION_CHANGED")
+            ) {
+              throw error;
+            }
+            scoreboardFailures += 1;
+          }
+        }
+      };
+      if (pendingBattles.length) {
+        await Promise.all(
+          Array.from(
+            {
+              length: Math.min(
+                GROUP_SCOREBOARD_CONCURRENCY,
+                pendingBattles.length,
+              ),
+            },
+            () => scoreboardWorker(),
+          ),
+        );
+      }
+    };
+
+    collectUnion();
+    await fetchScoreboards();
+    this.assertGeneration(generation);
+
+    const roleIdBySlot = new Map<number, string>();
+    let recordsExpanded = false;
+    for (let index = 0; index < slots.length; index += 1) {
+      if (recordsBySlot.has(index)) {
+        continue;
+      }
+      const slot = slots[index];
+      const slotDescriptor: GroupParticipantDescriptor = {
+        key: slot.key,
+        displayName: slot.displayName,
+        roleId: slot.target?.roleId ?? null,
+      };
+      let matchedRow: Raw | null = null;
+      let matchedScene = "";
+      for (const rows of scoreboards.values()) {
+        const row = findScoreboardRow(rows, slotDescriptor, null);
+        if (!row) {
+          continue;
+        }
+        const scene = optionalText(row.scene);
+        if (scene) {
+          matchedRow = row;
+          matchedScene = scene;
+          break;
+        }
+      }
+      if (!matchedRow || !matchedScene) {
+        continue;
+      }
+      try {
+        const records = await this.getGroupRecords(
+          slot.key,
+          matchedScene,
+          refresh,
+          generation,
+        );
+        recordsBySlot.set(index, {
+          battles: records.battles,
+          truncated: records.truncated,
+          scene: matchedScene,
+        });
+        recordsExpanded = true;
+        const roleId = optionalText(matchedRow.role_id);
+        if (roleId) {
+          roleIdBySlot.set(index, roleId);
+        }
+        slot.error = null;
+      } catch (error) {
+        if (
+          error instanceof AppError &&
+          (error.code === "AUTH_EXPIRED" ||
+            error.code === "SESSION_CHANGED")
+        ) {
+          throw error;
+        }
+        slot.error =
+          error instanceof AppError ? error.message : "战绩列表获取失败。";
+      }
+    }
+
+    if (recordsExpanded) {
+      collectUnion();
+      await fetchScoreboards();
+      this.assertGeneration(generation);
+    }
+
+    const descriptors: GroupParticipantDescriptor[] = slots.map(
+      (slot, index) => ({
+        key: slot.key,
+        displayName: slot.displayName,
+        roleId: slot.target?.roleId ?? roleIdBySlot.get(index) ?? null,
+      }),
+    );
+
+    const matches: GroupMatch[] = [];
+    for (const [battleId, battle] of battleMap) {
+      const rows = scoreboards.get(battleId);
+      if (!rows) {
+        continue;
+      }
+      const ownerSlot = slots[battle.ownerIndex];
+      const ownerRoleId =
+        optionalText(battle.rawBattle.role_id) ??
+        descriptors[battle.ownerIndex]?.roleId ??
+        ownerSlot.target?.roleId ??
+        null;
+      matches.push(
+        buildGroupMatch(
+          {
+            battleId,
+            ownerKey: ownerSlot.key,
+            ownerRoleId,
+            listItem: battle.listItem,
+          },
+          descriptors,
+          rows,
+        ),
+      );
+    }
+    matches.sort((left, right) => right.timestamp - left.timestamp);
+
+    const players: GroupReportPlayer[] = slots.map((slot) => ({
+      key: slot.key,
+      displayName: slot.displayName,
+      summary: buildGroupSummary(
+        { key: slot.key, displayName: slot.displayName },
+        matches,
+      ),
+      error: slot.error,
+    }));
+
+    const notices: string[] = [];
+    for (let index = 0; index < slots.length; index += 1) {
+      const slot = slots[index];
+      if (!slot.error || recordsBySlot.has(index)) {
+        continue;
+      }
+      notices.push(
+        `未读取到 ${slot.displayName} 的完整战绩列表（${slot.error}）；仅统计其出现在其他人对局中的场次。`,
+      );
+    }
+    const truncatedPlayers = [...recordsBySlot.entries()]
+      .filter(([, loaded]) => {
+        if (!loaded.truncated) {
+          return false;
+        }
+        let earliest = Number.POSITIVE_INFINITY;
+        for (const battle of loaded.battles) {
+          const battleTime = timestampMilliseconds(asRecord(battle).ts);
+          if (battleTime > 0 && battleTime < earliest) {
+            earliest = battleTime;
+          }
+        }
+        return !Number.isFinite(earliest) || range.fromTs <= earliest;
+      })
+      .map(([index]) => slots[index].displayName);
+    if (truncatedPlayers.length) {
+      notices.push(
+        `${truncatedPlayers.join("、")} 的战绩达到 ${this.cfg.matchLimit} 场上限，范围内更早的对局可能未包含。`,
+      );
+    }
+    if (scoreboardFailures > 0) {
+      notices.push(`有 ${scoreboardFailures} 局记分板获取失败，已跳过。`);
+    }
+
+    const participantCount = slots.length;
+    const report: GroupCompetitiveReport = {
+      players,
+      matches,
+      from: range.from,
+      to: range.to,
+      totalMatches: matches.length,
+      allPlayersMatches: matches.filter(
+        (match) => match.participants === participantCount,
+      ).length,
+      partialMatches: matches.filter(
+        (match) =>
+          match.participants >= 2 && match.participants < participantCount,
+      ).length,
+      soloMatches: matches.filter((match) => match.participants === 1).length,
+      notices,
+      fetchedAt: new Date().toISOString(),
+      matchLimit: this.cfg.matchLimit,
+      matchRangeMonths: this.cfg.matchRangeMonths,
+    };
+    this.assertGeneration(generation);
+    return report;
   }
 
   async getMatchDetail(
@@ -1144,7 +1676,12 @@ export class PlayerService {
       }
 
       const { client } = this.requireClient(generation);
-      const scoreboard = await client.getScoreboard(bundle.scene, battleId);
+      const scoreboard = await this.getScoreboardCached(
+        bundle.scene,
+        battleId,
+        refresh,
+        generation,
+      );
       this.assertGeneration(generation);
       const rows = asArray(scoreboard.scoreboard).map(asRecord);
       const targetRow = this.findTargetRow(

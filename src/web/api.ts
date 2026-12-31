@@ -3,6 +3,7 @@ import type {
   AppStatus,
   CompetitiveOverview,
   ConnectSessionPayload,
+  GroupCompetitiveReport,
   MatchDetail,
   PlayerOption,
   SixDimComparison,
@@ -122,6 +123,32 @@ export function getSixDimComparison(
   return requestJson<SixDimComparison>(`/api/six-dim/compare${query}`, {
     signal,
   });
+}
+
+export function getGroupCompetitiveReport(
+  players: string[],
+  from: string,
+  to: string,
+  refresh: boolean,
+  signal?: AbortSignal,
+): Promise<GroupCompetitiveReport> {
+  const params = new URLSearchParams();
+  for (const player of players) {
+    params.append("player", player);
+  }
+  if (from) {
+    params.set("from", from);
+  }
+  if (to) {
+    params.set("to", to);
+  }
+  if (refresh) {
+    params.set("refresh", "1");
+  }
+  return requestJson<GroupCompetitiveReport>(
+    `/api/group/competitive/report?${params.toString()}`,
+    { signal },
+  );
 }
 
 export function getMatchDetail(

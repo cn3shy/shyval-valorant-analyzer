@@ -243,6 +243,84 @@ export interface MatchDetail {
   teammates: MatchTeammate[];
 }
 
+export interface GroupPlayerSummary {
+  key: string;
+  displayName: string;
+  matches: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  totalKills: number;
+  totalDeaths: number;
+  totalAssists: number;
+  avgKills: number;
+  avgDeaths: number;
+  avgAssists: number;
+  kda: number;
+  killDeathDiff: number;
+  avgScore: number;
+  avgPerformanceScore: number;
+  avgAdr: number;
+  totalFirstKills: number;
+  avgFirstKills: number;
+}
+
+export interface GroupMatchPlayer {
+  key: string;
+  displayName: string;
+  participated: boolean;
+  isOpponent: boolean;
+  result: MatchOutcome | null;
+  agentName: string | null;
+  agentIcon: string | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  killDeathDiff: number;
+  kdaScore: number;
+  score: number;
+  performanceScore: number | null;
+  performanceRating: string | null;
+  adr: number;
+  firstKills: number;
+}
+
+export interface GroupMatch {
+  battleId: string;
+  playedAt: string;
+  timestamp: number;
+  mapName: string;
+  mapImage: string | null;
+  modeName: string;
+  roundsWon: number;
+  roundsLost: number;
+  participants: number;
+  players: GroupMatchPlayer[];
+}
+
+export interface GroupReportPlayer {
+  key: string;
+  displayName: string;
+  summary: GroupPlayerSummary;
+  error: string | null;
+}
+
+export interface GroupCompetitiveReport {
+  players: GroupReportPlayer[];
+  matches: GroupMatch[];
+  from: string;
+  to: string;
+  totalMatches: number;
+  allPlayersMatches: number;
+  partialMatches: number;
+  soloMatches: number;
+  notices: string[];
+  fetchedAt: string;
+  matchLimit: number;
+  matchRangeMonths: number;
+}
+
 export interface ApiErrorPayload {
   error: {
     code: string;

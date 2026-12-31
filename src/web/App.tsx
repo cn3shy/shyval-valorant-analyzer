@@ -27,6 +27,7 @@ import {
   getSixDimComparison,
 } from "./api";
 import { ConnectionDialog } from "./components/ConnectionDialog";
+import { GroupPage } from "./components/GroupPage";
 import { Landing } from "./components/Landing";
 import { MatchDetail } from "./components/MatchDetail";
 import { MatchList } from "./components/MatchList";
@@ -121,6 +122,7 @@ function AppHeader({
   onToggleTeamCoderFilter,
   players,
   query,
+  route,
   setQuery,
   teamCoderFilter,
 }: {
@@ -135,6 +137,7 @@ function AppHeader({
   onToggleTeamCoderFilter: () => void;
   players: PlayerOption[];
   query: string;
+  route: "player" | "group";
   setQuery: (query: string) => void;
   teamCoderFilter: boolean;
 }) {
@@ -181,33 +184,43 @@ function AppHeader({
           </span>
         </a>
 
-        <div className="search-stack">
-          <PlayerSearchCombobox
-            activeKey={activeKey}
-            idPrefix="topbar-player"
-            isBusy={isBusy}
-            onClear={onClear}
-            onSearch={onSearch}
-            players={players}
-            query={query}
-            setQuery={setQuery}
-          />
-        </div>
+        {route === "player" ? (
+          <div className="search-stack">
+            <PlayerSearchCombobox
+              activeKey={activeKey}
+              idPrefix="topbar-player"
+              isBusy={isBusy}
+              onClear={onClear}
+              onSearch={onSearch}
+              players={players}
+              query={query}
+              setQuery={setQuery}
+            />
+          </div>
+        ) : null}
 
         <div className="topbar-actions">
-          <button
-            aria-checked={teamCoderFilter}
-            aria-label="Team Coder 过滤"
-            className={`team-filter-toggle${teamCoderFilter ? " is-on" : ""}`}
-            onClick={onToggleTeamCoderFilter}
-            role="switch"
-            title="开启后仅统计同队队友中包含 Watchlist 玩家的对局"
-            type="button"
+          <a
+            className="nav-link"
+            href={route === "group" ? "/" : "/group"}
           >
-            <span aria-hidden="true" className="switch-track">
-              <span className="switch-thumb" />
-            </span>
-          </button>
+            {route === "group" ? "单人查询" : "多人统计"}
+          </a>
+          {route === "player" ? (
+            <button
+              aria-checked={teamCoderFilter}
+              aria-label="Team Coder 过滤"
+              className={`team-filter-toggle${teamCoderFilter ? " is-on" : ""}`}
+              onClick={onToggleTeamCoderFilter}
+              role="switch"
+              title="开启后仅统计同队队友中包含 Watchlist 玩家的对局"
+              type="button"
+            >
+              <span aria-hidden="true" className="switch-track">
+                <span className="switch-thumb" />
+              </span>
+            </button>
+          ) : null}
           <button
             className={`connection-button connection-${status.tone}`}
             disabled={status.disabled}
@@ -236,6 +249,10 @@ function AppHeader({
 }
 
 export default function App() {
+  const route = useMemo<"player" | "group">(() => {
+    const path = window.location.pathname.replace(/\/+$/, "");
+    return path === "/group" ? "group" : "player";
+  }, []);
   const initialPlayer = useMemo(getInitialPlayer, []);
   const [query, setQuery] = useState(initialPlayer || "");
   const [activeKey, setActiveKey] = useState<string | null>(initialPlayer);
@@ -287,6 +304,7 @@ export default function App() {
   }, [refreshTick]);
 
   useEffect(() => {
+    if (route !== "player") return;
     if (!activeKey) {
       setOverview(null);
       setOverviewError(null);
@@ -313,11 +331,12 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [activeKey, refreshTick]);
+  }, [activeKey, refreshTick, route]);
 
   const isLanding = activeKey === null;
 
   useEffect(() => {
+    if (route !== "player") return;
     if (!isLanding || !teamCoderFilter) return;
     const controller = new AbortController();
     const shouldRefresh =
@@ -337,9 +356,10 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [isLanding, refreshTick, teamCoderFilter]);
+  }, [isLanding, refreshTick, teamCoderFilter, route]);
 
   useEffect(() => {
+    if (route !== "player") return;
     if (!activeKey || !selectedBattleId) {
       setDetail(null);
       setDetailError(null);
@@ -367,7 +387,7 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [activeKey, refreshTick, selectedBattleId]);
+  }, [activeKey, refreshTick, selectedBattleId, route]);
 
   useEffect(() => {
     if (!toast) return;
@@ -473,7 +493,7 @@ export default function App() {
         activeKey={activeKey}
         health={health}
         healthFailed={healthFailed}
-        isBusy={isBusy}
+        isBusy={route === "player" && isBusy}
         onClear={clearSearch}
         onOpenConnection={() => openConnection()}
         onRefresh={refreshAll}
@@ -481,12 +501,22 @@ export default function App() {
         onToggleTeamCoderFilter={toggleTeamCoderFilter}
         players={players}
         query={query}
+        route={route}
         setQuery={setQuery}
         teamCoderFilter={teamCoderFilter}
       />
 
       <main className="page">
-        {activeKey === null ? (
+        {route === "group" ? (
+          <GroupPage
+            onNotify={setToast}
+            onOpenConnection={(reason = null) => openConnection(reason)}
+            players={players}
+            refreshTick={refreshTick}
+          />
+        ) : null}
+
+        {route === "player" && activeKey === null ? (
           <>
             <Landing
               comparison={comparison}

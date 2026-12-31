@@ -97,6 +97,20 @@ app.get("/api/players", async (context) => {
   return context.json(players);
 });
 
+app.get("/api/group/competitive/report", async (context) => {
+  const players = context.req.queries("player") ?? [];
+  const from = context.req.query("from");
+  const to = context.req.query("to");
+  const refresh = isRefreshRequest(context.req.query("refresh"));
+  const report = await playerService.getGroupReport({
+    players,
+    from,
+    to,
+    refresh,
+  });
+  return context.json(report);
+});
+
 app.get("/api/players/:key/competitive/overview", async (context) => {
   const key = context.req.param("key");
   const refresh = isRefreshRequest(context.req.query("refresh"));

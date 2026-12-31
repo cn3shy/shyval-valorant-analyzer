@@ -11,6 +11,7 @@
 - 顶栏提供默认开启的“Team Coder 过滤”开关：每场对局需同队队友（不含目标玩家本人）中至少包含 1 名 `watchlist.local.json` 玩家才有效，否则该局在列表置灰禁用，且不参与首页雷达对比；关闭开关后恢复全部比赛。
 - 首页在开启 Team Coder 过滤开关时显示雷达图，以及位于雷达图左侧并纵向排列的“Team Coder 有效场数占比”区块（有效场数 / 总场数，按占比倒序排列）；关闭开关后这两个区域隐藏。首页雷达图不展示“当前高亮玩家”数值面板。
 - 单场详情展示目标玩家的 ADR、KAST、精准击败率、总伤害、首杀、下包拆包、残局及攻防表现，并展示本局其余队友的数据；命中 Watchlist 的队友会高亮并标记为“Team Coder 成员”。
+- 顶栏“多人统计”进入独立页面 `/group`：选择多名玩家与时间范围（今天 / 昨天 / 近 7 天 / 自定义，默认今天，按北京时间自然日），合并这些玩家参与的对局并汇总每人的场次、胜-负、胜率、总/场均 K/D/A、KDA、正负值（总击杀 − 总死亡）、场均战斗评分、场均表现评分、回合均伤与首杀；展示每局每名选中玩家的明细（未参加置灰、对阵标记“对手”），支持复制文本与下载 CSV。
 - 登录 Cookie 仅保存在后端进程内存中，前端无法读取。
 
 ## 环境
@@ -104,8 +105,11 @@ DELETE /api/session
 GET    /api/players
 GET    /api/players/:key/competitive/overview
 GET    /api/players/:key/competitive/matches/:battleId
+GET    /api/group/competitive/report
 GET    /api/six-dim/compare
 ```
+
+多人统计接口参数：`player` 可重复（1–10 个），`from`/`to` 为 `YYYY-MM-DD`（可选，默认当天，北京时间），`refresh=1` 跳过缓存重新获取。
 
 会话写接口只接受来自本机 `localhost`、`127.0.0.1` 或 `::1` 来源的请求。
 
