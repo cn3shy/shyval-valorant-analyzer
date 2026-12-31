@@ -1,0 +1,43 @@
+src/server/index.ts
+  s_7a6282580e0dbd::t_24ea75bbbd1a5e 11-16,46-62,123-136,142,148
+src/server/player-service.ts
+  s_7a6282580e0dbd::t_fe5d5a3a032f09 1239,1243,1548-1549,1561-1577,1604-1608
+src/shared/types.ts
+  s_7a6282580e0dbd::t_dcad6f56b13df9 28-37
+src/web/App.tsx
+  s_7a6282580e0dbd::t_fc42db9110fafb 36,141,253,255,517,521-522
+src/web/api.ts
+  s_7a6282580e0dbd::t_db3373be065dc0 10-11,94-115,157,173
+src/web/components/GroupPage.tsx
+  s_7a6282580e0dbd::t_065a056e0fbeec 23,154,172-179,214-218,230-232,234,247,288-309,468-482,490,523,527,532,545
+src/web/components/GroupSummaryTable.tsx
+  s_7a6282580e0dbd::t_8c5fd1670727ef 2-7,24-32,45-55,57-62,72,86-97
+src/web/components/group-export.ts
+  s_7a6282580e0dbd::t_c7ba56e03f6879 5-6,16,24-29,36-78,108-115,193-201,232-240
+src/web/styles.css
+  s_411671b5cd3ae2::t_cb1fcb11a4c8c4 6074-6118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d2d3b0220b899c3d114c72b9942ebcd1b1b84cd",
+  "prompts": {},
+  "sessions": {
+    "s_411671b5cd3ae2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "afd9143a-e285-43cf-a612-9e50edab4c7a",
+        "model": "unknown"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    },
+    "s_7a6282580e0dbd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24bce638-ccb7-4423-9ee4-8b7d3e6c27cf",
+        "model": "unknown"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
