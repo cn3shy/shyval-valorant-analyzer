@@ -1,0 +1,19 @@
+.gitignore
+  s_411671b5cd3ae2::t_03ba88f6824849 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00aa2ffe8b076ace1bd527d5611c622dc4fd69d8",
+  "prompts": {},
+  "sessions": {
+    "s_411671b5cd3ae2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "afd9143a-e285-43cf-a612-9e50edab4c7a",
+        "model": "unknown"
+      },
+      "human_author": "ShyOvO <cn3shy@qq.com>"
+    }
+  }
+}
